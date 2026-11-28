@@ -10,6 +10,7 @@ import org.gameyfin.app.collections.CollectionEndpoint
 import org.gameyfin.app.collections.CollectionService
 import org.gameyfin.app.collections.SmartCollectionService
 import org.gameyfin.app.collections.dto.CollectionCreateDto
+import org.gameyfin.app.collections.dto.CollectionMetadataUpdateDto
 import org.gameyfin.app.collections.dto.CollectionUpdateDto
 import org.gameyfin.app.collections.dto.SmartCollectionPreview
 import org.gameyfin.app.collections.dto.SmartCollectionSettings
@@ -271,7 +272,26 @@ class PublicApiIntegrationTest {
             val id = asMember(owner) {
                 collections.createCustom(CollectionCreateDto("Shared collection", gameIds = listOf(game.id!!)))
             }
-            assertNotNull(asMember(owner) { collections.getDtoById(id) })
+            assertFalse(assertNotNull(asMember(owner) { collections.getDtoById(id) }).metadata.displayOnHomepage)
+            val showOnHomepage = CollectionMetadataUpdateDto(displayOnHomepage = true, displayOrder = null)
+            val hideFromHomepage = showOnHomepage.copy(displayOnHomepage = false)
+            asMember(owner) {
+                assertFailsWith<IllegalArgumentException> {
+                    collections.updateOwned(CollectionUpdateDto(id, metadata = showOnHomepage.copy(displayOrder = 0)))
+                }
+            }
+            asMember(reader) {
+                assertFailsWith<AccessDeniedException> {
+                    collections.updateOwned(CollectionUpdateDto(id, metadata = showOnHomepage))
+                }
+            }
+            val pinned = asMember(owner) {
+                collectionEndpoint.updateOwnedCollection(CollectionUpdateDto(id, metadata = showOnHomepage))
+            }
+            assertTrue(pinned.metadata.displayOnHomepage)
+            assertEquals(listOf(game.id!!), pinned.gameIds)
+            assertTrue(pinned.metadata.gamesAddedAt.containsKey(game.id!!))
+            assertTrue(asMember(owner) { collections.sync(null) }.collections.single { it.id == id }.metadata.displayOnHomepage)
             assertNull(asMember(reader) { collections.getDtoById(id) })
             assertNull(asMember(admin) { collections.getDtoById(id) })
             assertNull(collections.getDtoById(id))
@@ -282,12 +302,12 @@ class PublicApiIntegrationTest {
             assertEquals(200, filtered.statusCode(), filtered.body())
             assertEquals(0, mapper.readTree(filtered.body())["items"].size())
 
-            val readerSnapshots = LinkedBlockingQueue<List<Long>>()
-            val guestSnapshots = LinkedBlockingQueue<List<Long>>()
+            val readerSnapshots = LinkedBlockingQueue<Map<Long, Boolean>>()
+            val guestSnapshots = LinkedBlockingQueue<Map<Long, Boolean>>()
             val readerSubscription = asMember(reader) { collectionEndpoint.subscribeToCollections() }
-                .subscribe { readerSnapshots.add(it.map { dto -> dto.id }) }
+                .subscribe { readerSnapshots.add(it.associate { dto -> dto.id to dto.metadata.displayOnHomepage }) }
             val guestSubscription = collectionEndpoint.subscribeToCollections()
-                .subscribe { guestSnapshots.add(it.map { dto -> dto.id }) }
+                .subscribe { guestSnapshots.add(it.associate { dto -> dto.id to dto.metadata.displayOnHomepage }) }
             try {
                 assertFalse(id in assertNotNull(readerSnapshots.poll(5, TimeUnit.SECONDS)))
                 assertFalse(id in assertNotNull(guestSnapshots.poll(5, TimeUnit.SECONDS)))
@@ -303,9 +323,15 @@ class PublicApiIntegrationTest {
                 val sorted = request("/v1/collections?sort=name", serviceToken)
                 assertEquals(200, sorted.statusCode(), sorted.body())
                 assertTrue(mapper.readTree(sorted.body())["items"].any { it["name"].asString() == "Shared collection" })
-                asMember(owner) { collections.updateOwned(CollectionUpdateDto(id, visibility = CollectionVisibility.PRIVATE)) }
+                asMember(owner) { collections.updateOwned(CollectionUpdateDto(id, metadata = hideFromHomepage)) }
                 awaitSnapshot(readerSnapshots, id, false)
                 awaitSnapshot(guestSnapshots, id, false)
+                asMember(owner) { collections.updateOwned(CollectionUpdateDto(id, metadata = showOnHomepage)) }
+                awaitSnapshot(readerSnapshots, id, true)
+                awaitSnapshot(guestSnapshots, id, true)
+                asMember(owner) { collections.updateOwned(CollectionUpdateDto(id, visibility = CollectionVisibility.PRIVATE)) }
+                awaitSnapshot(readerSnapshots, id, null)
+                awaitSnapshot(guestSnapshots, id, null)
                 assertFalse(id in asMember(reader) { collections.sync(Instant.EPOCH).allIds })
                 assertFailsWith<AccessDeniedException> { asMember(reader) { collections.deleteOwned(id) } }
             } finally {
@@ -331,12 +357,22 @@ class PublicApiIntegrationTest {
             }
             asMember(owner) {
                 collections.setFavourite(game.id!!, true)
-                assertEquals(listOf(game.id!!), collections.getDtoById(favourite)?.gameIds)
-                collections.updateOwned(CollectionUpdateDto(favourite, visibility = CollectionVisibility.PUBLIC))
+                val personal = assertNotNull(collections.getDtoById(favourite))
+                assertEquals(listOf(game.id!!), personal.gameIds)
+                assertTrue(personal.metadata.displayOnHomepage)
+                val hidden = collections.updateOwned(CollectionUpdateDto(favourite, metadata = hideFromHomepage))
+                assertFalse(hidden.metadata.displayOnHomepage)
                 assertEquals(favourite, collections.ensureFavourites())
+                assertFalse(assertNotNull(collections.getDtoById(favourite)).metadata.displayOnHomepage)
+            }
+            assertNull(asMember(reader) { collections.getDtoById(favourite) })
+            asMember(owner) {
+                collections.updateOwned(CollectionUpdateDto(favourite, visibility = CollectionVisibility.PUBLIC, metadata = showOnHomepage))
                 collections.deleteOwned(id)
             }
-            assertEquals(listOf(game.id!!), collections.getDtoById(favourite)?.gameIds)
+            val sharedFavourite = assertNotNull(collections.getDtoById(favourite))
+            assertEquals(listOf(game.id!!), sharedFavourite.gameIds)
+            assertTrue(sharedFavourite.metadata.displayOnHomepage)
         } finally {
             configService.set(ConfigProperties.Security.AllowPublicAccess, false)
             configService.set(ConfigProperties.Social.AllowUserCollections, true)
@@ -519,13 +555,13 @@ class PublicApiIntegrationTest {
         fail("Collection membership did not become $expected")
     }
 
-    private fun awaitSnapshot(queue: LinkedBlockingQueue<List<Long>>, id: Long, expected: Boolean) {
+    private fun awaitSnapshot(queue: LinkedBlockingQueue<Map<Long, Boolean>>, id: Long, displayOnHomepage: Boolean?) {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         while (System.nanoTime() < end) {
             val snapshot = queue.poll(end - System.nanoTime(), TimeUnit.NANOSECONDS) ?: break
-            if ((id in snapshot) == expected) return
+            if (snapshot[id] == displayOnHomepage) return
         }
-        fail("Collection $id visibility did not become $expected")
+        fail("Collection $id did not appear in the snapshot with displayOnHomepage=$displayOnHomepage (null means absent)")
     }
 
     private fun socialMember(username: String, role: Role = Role.USER) =

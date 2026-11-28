@@ -288,3 +288,18 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: GAME_SERIES
+
+  - changeSet:
+      id: 2.8.0-favourites-on-homepage
+      author: gameyfin
+      changes:
+        - update:
+            tableName: COLLECTION
+            columns:
+              - column:
+                  name: DISPLAY_ON_HOMEPAGE
+                  valueBoolean: true
+            where: KIND = 'FAVOURITES' AND DISPLAY_ON_HOMEPAGE = FALSE
+      # Older versions can read this setting. Keep any changes users make after upgrading.
+      rollback:
+        - empty: {}
