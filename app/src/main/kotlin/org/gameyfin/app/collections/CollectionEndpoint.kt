@@ -30,7 +30,8 @@ class CollectionEndpoint(
     private val deletionTaskService: DeletionTaskService,
     private val members: MemberIdentity,
     private val userEvents: UserEvents,
-    private val smartCollections: SmartCollectionService
+    private val smartCollections: SmartCollectionService,
+    private val smartSuggestions: SmartCollectionSuggestions
 ) {
     fun subscribeToCollections(): Flux<List<CollectionDto>> {
         val auth = getCurrentAuth()
@@ -56,6 +57,9 @@ class CollectionEndpoint(
     fun sync(since: Instant?): CollectionSyncDto = collectionService.sync(since)
 
     fun getById(id: Long): CollectionDto? = collectionService.getDtoById(id)
+
+    @RolesAllowed(Role.Names.ADMIN)
+    fun getSmartSuggestions() = smartSuggestions.suggestions()
 
     @PermitAll
     fun getSmartEditor(collectionId: Long?) = SmartCollectionEditor(

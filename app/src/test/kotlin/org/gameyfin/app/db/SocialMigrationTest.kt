@@ -17,6 +17,35 @@ import kotlin.test.assertFailsWith
 
 class SocialMigrationTest {
     @Test
+    fun `homepage upgrade enables existing favourites once and preserves visibility`() {
+        val source = DriverManagerDataSource("jdbc:h2:mem:${UUID.randomUUID()};DB_CLOSE_DELAY=-1", "sa", "")
+        val jdbc = JdbcTemplate(source)
+        val database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(JdbcConnection(source.connection))
+        val contexts = Contexts()
+        val labels = LabelExpression()
+        Liquibase("db/changelog/db.changelog-master.yaml", ClassLoaderResourceAccessor(), database).use { liquibase ->
+            val beforeHomepage = liquibase.listUnrunChangeSets(contexts, labels)
+                .indexOfFirst { it.id == "2.8.0-favourites-on-homepage" }
+            check(beforeHomepage > 0)
+            liquibase.update(beforeHomepage, contexts, labels)
+            jdbc.update("INSERT INTO USERS (ID, USERNAME, EMAIL, EMAIL_CONFIRMED, ENABLED) VALUES (1, 'member', 'member@example.com', TRUE, TRUE)")
+            jdbc.update(
+                """INSERT INTO COLLECTION (ID, NAME, CREATED_AT, UPDATED_AT, KIND, VISIBILITY, OWNER_ID, MEMBER_NAME, FAVOURITES_OWNER_ID, DISPLAY_ON_HOMEPAGE)
+                   VALUES (2, 'favourites-key', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'FAVOURITES', 'PRIVATE', 1, 'Your favourites', 1, FALSE),
+                          (3, 'custom-key', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'CUSTOM', 'PUBLIC', 1, 'Custom', NULL, FALSE)"""
+            )
+
+            liquibase.update(contexts, labels)
+            assertEquals(listOf(true, false), jdbc.queryForList("SELECT DISPLAY_ON_HOMEPAGE FROM COLLECTION ORDER BY ID", Boolean::class.javaObjectType))
+            assertEquals("PRIVATE", jdbc.queryForObject("SELECT VISIBILITY FROM COLLECTION WHERE ID = 2", String::class.java))
+
+            jdbc.update("UPDATE COLLECTION SET DISPLAY_ON_HOMEPAGE = FALSE WHERE ID = 2")
+            liquibase.update(contexts, labels)
+            assertEquals(listOf(false, false), jdbc.queryForList("SELECT DISPLAY_ON_HOMEPAGE FROM COLLECTION ORDER BY ID", Boolean::class.javaObjectType))
+        }
+    }
+
+    @Test
     fun `forward and rollback preserve curated collections and guard new data`() {
         val source = DriverManagerDataSource("jdbc:h2:mem:${UUID.randomUUID()};DB_CLOSE_DELAY=-1", "sa", "")
         val jdbc = JdbcTemplate(source)

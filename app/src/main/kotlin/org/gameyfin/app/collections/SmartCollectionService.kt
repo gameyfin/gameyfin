@@ -114,7 +114,7 @@ class SmartCollectionService(
         }
     }
 
-    private fun matchingIds(rule: SmartRule, gameIds: List<Long>? = null): Set<Long> {
+    internal fun matchingIds(rule: SmartRule, gameIds: List<Long>? = null): Set<Long> {
         val cb = entityManager.criteriaBuilder
         val query = cb.createQuery(Long::class.javaObjectType)
         val game = query.from(Game::class.java)

@@ -17,6 +17,11 @@ import org.springframework.data.jpa.domain.Specification
 import java.util.*
 
 internal object SmartCollectionRules {
+    private const val seriesMarks = "™©®"
+
+    fun normalizeSeriesName(value: String): String =
+        value.filter { it !in seriesMarks }.trim().lowercase(Locale.ROOT)
+
     fun validate(root: SmartRule) {
         var count = 0
         fun validate(rule: SmartRule, depth: Int) {
@@ -32,14 +37,23 @@ internal object SmartCollectionRules {
             val field = requireNotNull(rule.field) { "Choose a rule field" }
             val operator = requireNotNull(rule.operator) { "Choose a rule operator" }
             val input = rule.value.orEmpty()
+            if (operator == SmartOperator.IS_EMPTY) {
+                require(field == SmartField.SERIES && rule.rules == null && rule.value == null) {
+                    "Is empty supports only series and takes no value"
+                }
+                return
+            }
             require(rule.rules == null && input.length <= 255 && input.isNotBlank()) {
                 "Enter a rule value of 1–255 characters"
             }
             val value = input.trim()
             when (field) {
-                SmartField.TITLE, SmartField.DEVELOPER, SmartField.PUBLISHER, SmartField.KEYWORD -> Unit
+                SmartField.TITLE, SmartField.DEVELOPER, SmartField.PUBLISHER, SmartField.KEYWORD,
+                SmartField.SERIES -> Unit
                 else -> {
-                    require(operator == SmartOperator.EQUALS) { "This field supports only equals" }
+                    require(operator == SmartOperator.EQUALS || operator == SmartOperator.NOT_EQUALS) {
+                        "This field supports only equals and does not equal"
+                    }
                     when (field) {
                         SmartField.GENRE -> enumValueOf<Genre>(value)
                         SmartField.THEME -> enumValueOf<Theme>(value)
@@ -60,6 +74,7 @@ internal object SmartCollectionRules {
         SmartField.GENRE to GameField.GENRES,
         SmartField.THEME to GameField.THEMES,
         SmartField.KEYWORD to GameField.KEYWORDS,
+        SmartField.SERIES to GameField.SERIES,
         SmartField.PLATFORM to GameField.PLATFORMS,
         SmartField.LIBRARY to GameField.LIBRARY_ID
     )
@@ -77,40 +92,68 @@ internal object SmartCollectionRules {
             val match = rule.match
             if (match != null) {
                 val predicates = rule.rules.orEmpty().map(::predicate).toTypedArray()
-                return if (match == SmartMatch.ALL) cb.and(*predicates) else cb.or(*predicates)
+                return when (match) {
+                    SmartMatch.ALL -> cb.and(*predicates)
+                    SmartMatch.ANY -> cb.or(*predicates)
+                    SmartMatch.NONE -> cb.not(cb.or(*predicates))
+                }
             }
 
+            if (rule.operator == SmartOperator.IS_EMPTY) return cb.isEmpty(game.get<List<String>>("series"))
             val value = requireNotNull(rule.value).trim()
-            val operator = requireNotNull(rule.operator)
-            return when (requireNotNull(rule.field)) {
+            val suppliedOperator = requireNotNull(rule.operator)
+            val operator = when (suppliedOperator) {
+                SmartOperator.NOT_EQUALS -> SmartOperator.EQUALS
+                SmartOperator.NOT_CONTAINS -> SmartOperator.CONTAINS
+                SmartOperator.NOT_STARTS_WITH -> SmartOperator.STARTS_WITH
+                SmartOperator.NOT_STARTS_WITH_WORD -> SmartOperator.STARTS_WITH_WORD
+                else -> suppliedOperator
+            }
+            val positive = when (requireNotNull(rule.field)) {
                 SmartField.TITLE -> text(cb, game.get("title"), operator, value)
                 SmartField.LIBRARY -> cb.equal(game.get<Any>("library").get<Long>("id"), value.toLong())
                 SmartField.GENRE -> cb.isMember(enumValueOf<Genre>(value), game.get("genres"))
                 SmartField.THEME -> cb.isMember(enumValueOf<Theme>(value), game.get("themes"))
                 SmartField.PLATFORM -> cb.isMember(enumValueOf<Platform>(value), game.get("platforms"))
-                SmartField.DEVELOPER, SmartField.PUBLISHER, SmartField.KEYWORD -> {
+                SmartField.DEVELOPER, SmartField.PUBLISHER, SmartField.KEYWORD, SmartField.SERIES -> {
                     // A separate EXISTS per condition lets different values satisfy different rules.
                     val subquery = requireNotNull(query).subquery(Int::class.javaObjectType)
                     val owner = subquery.correlate(game)
-                    val attribute = when (rule.field) {
+                    val attribute: Expression<String> = when (rule.field) {
                         SmartField.DEVELOPER -> owner.join<Game, Company>("developers").get<String>("name")
                         SmartField.PUBLISHER -> owner.join<Game, Company>("publishers").get<String>("name")
+                        SmartField.SERIES -> owner.join<Game, String>("series")
                         else -> owner.join<Game, String>("keywords")
                     }
-                    cb.exists(subquery.select(cb.literal(1)).where(text(cb, attribute, operator, value)))
+                    val condition = if (rule.field == SmartField.SERIES && operator == SmartOperator.EQUALS) {
+                        val name = seriesMarks.fold(attribute) { path, mark ->
+                            cb.function("replace", String::class.java, path, cb.literal(mark.toString()), cb.literal(""))
+                        }
+                        cb.equal(cb.lower(cb.trim(name)), normalizeSeriesName(value))
+                    } else {
+                        text(cb, attribute, operator, value)
+                    }
+                    cb.exists(subquery.select(cb.literal(1)).where(condition))
                 }
             }
+            return if (operator != suppliedOperator) cb.not(positive) else positive
         }
 
         predicate(root)
     }
 
     private fun text(cb: CriteriaBuilder, path: Expression<String>, operator: SmartOperator, value: String): Predicate {
-        val lowerPath = cb.lower(path)
+        // COALESCE gives missing titles a definite false result for positive text conditions.
+        val lowerPath = cb.lower(cb.coalesce(path, ""))
         val lowerValue = value.lowercase(Locale.ROOT)
         if (operator == SmartOperator.EQUALS) return cb.equal(lowerPath, lowerValue)
 
         val literal = lowerValue.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        if (operator == SmartOperator.STARTS_WITH_WORD) {
+            val boundaries = listOf(" ", ":", "-", "–", "—", "\t", "™", "©", "®")
+                .map { cb.like(lowerPath, "$literal$it%", '!') }
+            return cb.or(cb.equal(lowerPath, lowerValue), *boundaries.toTypedArray())
+        }
         val pattern = if (operator == SmartOperator.CONTAINS) "%$literal%" else "$literal%"
         return cb.like(lowerPath, pattern, '!')
     }

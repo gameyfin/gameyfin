@@ -20,10 +20,16 @@ import type SmartRuleOption from "Frontend/generated/org/gameyfin/app/collection
 import {libraryState} from "Frontend/state/LibraryState";
 
 const equals = {name: SmartOperator.EQUALS, label: "Equals"};
+const notEquals = {name: SmartOperator.NOT_EQUALS, label: "Does not equal"};
 const textOperators = [
     equals,
+    notEquals,
     {name: SmartOperator.CONTAINS, label: "Contains"},
-    {name: SmartOperator.STARTS_WITH, label: "Starts with"}
+    {name: SmartOperator.NOT_CONTAINS, label: "Does not contain"},
+    {name: SmartOperator.STARTS_WITH, label: "Starts with"},
+    {name: SmartOperator.NOT_STARTS_WITH, label: "Does not start with"},
+    {name: SmartOperator.STARTS_WITH_WORD, label: "Starts with word or phrase"},
+    {name: SmartOperator.NOT_STARTS_WITH_WORD, label: "Does not start with word or phrase"}
 ];
 const fieldLabels = {
     [SmartField.TITLE]: "Title",
@@ -32,6 +38,7 @@ const fieldLabels = {
     [SmartField.GENRE]: "Genre",
     [SmartField.THEME]: "Theme",
     [SmartField.KEYWORD]: "Keyword",
+    [SmartField.SERIES]: "Series",
     [SmartField.PLATFORM]: "Platform",
     [SmartField.LIBRARY]: "Library"
 };
@@ -69,7 +76,8 @@ function QuerySelector({value, options, handleOnChange, disabled, title}: ValueS
                        onChange={handleOnChange} disabled={disabled}/>;
 }
 
-function QueryValue({field, type, value, values, handleOnChange, disabled}: ValueEditorProps) {
+function QueryValue({field, operator, type, value, values, handleOnChange, disabled}: ValueEditorProps) {
+    if (operator === SmartOperator.IS_EMPTY) return null;
     const label = fieldLabels[field as SmartField];
     if (type === "select") {
         const options: SmartRuleOption[] = values ?? [];
@@ -99,9 +107,9 @@ function AddAction({label, handleOnClick, disabled}: ActionProps) {
     </Button>;
 }
 
-function RemoveAction({title, handleOnClick, disabled}: ActionProps) {
+function RemoveAction({title, className, handleOnClick, disabled}: ActionProps) {
     return <Button type="button" isIconOnly variant="ghost" size="sm" aria-label={title}
-                   onPress={() => handleOnClick()} isDisabled={disabled}>
+                   className={className} onPress={() => handleOnClick()} isDisabled={disabled}>
         <TrashIcon/>
     </Button>;
 }
@@ -138,7 +146,7 @@ export function toSmartRule(group: RuleGroupType): SmartRule {
         rules: group.rules.map(rule => isRuleGroup(rule) ? toSmartRule(rule) : ({
             field: rule.field as SmartField,
             operator: rule.operator as SmartOperator,
-            value: String(rule.value ?? "").trim()
+            value: rule.operator === SmartOperator.IS_EMPTY ? undefined : String(rule.value ?? "").trim()
         }))
     };
 }
@@ -148,7 +156,10 @@ export function ruleError(root: SmartRule): string | undefined {
 
     function check(rule: SmartRule, depth: number): string | undefined {
         if (depth > 5 || ++count > 50) return "Use at most 50 rules and groups, up to five levels deep.";
-        if (!rule.match) return rule.value ? undefined : "Enter a value for each rule.";
+        if (!rule.match) {
+            if (rule.operator === SmartOperator.IS_EMPTY) return undefined;
+            return rule.value?.trim() ? undefined : "Enter a value for each rule.";
+        }
         if (!rule.rules?.length) return "Add at least one rule to each group.";
         for (const child of rule.rules) {
             const error = check(child, depth + 1);
@@ -179,22 +190,26 @@ export default function SmartCollectionRulesEditor({query, onChange, editor, dis
         name,
         value: name,
         label,
-        operators: name in options ? [equals] : textOperators,
+        operators: name in options ? [equals, notEquals] : name === SmartField.SERIES
+            ? [...textOperators, {name: SmartOperator.IS_EMPTY, label: "Is empty", arity: "unary" as const}]
+            : textOperators,
         values: options[name as SmartField]?.map(({value, label}) => ({name: value, value, label})),
         valueEditorType: name in options ? "select" as const : "text" as const
     }));
     return <QueryBuilder fields={fields} query={query} onQueryChange={onChange} disabled={disabled}
                          addRuleToNewGroups
                          combinators={[
-                             {name: SmartMatch.ALL, label: "Match all"},
-                             {name: SmartMatch.ANY, label: "Match any"}
+                             {name: SmartMatch.ALL, label: "Matches all"},
+                             {name: SmartMatch.ANY, label: "Matches any"},
+                             {name: SmartMatch.NONE, label: "Matches none"}
                          ]}
                          controlElements={controls}
                          controlClassnames={{
                              ruleGroup: "min-w-0 rounded-xl bg-surface-secondary p-3",
                              header: "flex flex-wrap items-center gap-2",
                              body: "mt-3 flex flex-col gap-2 [&>.ruleGroup]:border-s-2 [&>.ruleGroup]:border-separator sm:[&>.ruleGroup]:ms-3",
-                             rule: "flex flex-wrap items-center gap-2 rounded-lg bg-surface p-2"
+                             rule: "flex flex-wrap items-center gap-2 rounded-lg bg-surface p-2",
+                             removeRule: "ml-auto"
                          }}
                          translations={{
                              addRule: {label: "Add rule"},

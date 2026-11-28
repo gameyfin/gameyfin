@@ -3,10 +3,10 @@ import {useSnapshot} from "valtio/react";
 import {libraryState} from "Frontend/state/LibraryState";
 import {gameState} from "Frontend/state/GameState";
 import React, {useMemo} from "react";
-import LibrarySummaryDto from "Frontend/generated/org/gameyfin/app/libraries/dto/LibrarySummaryDto";
 import {useGamesByCollectionId} from "Frontend/state/derived";
 import {collectionState} from "Frontend/state/CollectionState";
 import CollectionDto from "Frontend/generated/org/gameyfin/app/collections/dto/CollectionDto";
+import CollectionKind from "Frontend/generated/org/gameyfin/app/collections/entities/CollectionKind";
 import {StartPageDisplayCard} from "Frontend/components/general/cards/StartPageDisplayCard";
 import {Link, Spinner} from "@heroui/react";
 import {CaretRightIcon, FolderOpenIcon} from "@phosphor-icons/react";
@@ -16,6 +16,7 @@ import {useMyPlayStatuses} from "Frontend/state/useMyPlayStatuses";
 
 export default function HomeView() {
     const auth = useAuth();
+    const memberId = auth.state.user?.id;
     const librariesState = useSnapshot(libraryState);
     const collectionsState = useSnapshot(collectionState);
     const gamesState = useSnapshot(gameState);
@@ -41,6 +42,15 @@ export default function HomeView() {
         [collectionsState.sorted, gamesByCollection]
     );
 
+    const favourites = filteredAndSortedCollections
+        .filter(collection => collection.kind === CollectionKind.FAVOURITES)
+        .sort((a, b) => Number(b.ownerId === memberId) - Number(a.ownerId === memberId));
+    const otherCollections = filteredAndSortedCollections.filter(collection => collection.kind !== CollectionKind.FAVOURITES);
+    const homepageItems = [...favourites, ...filteredAndSortedLibraries, ...otherCollections].map(item => ({
+        item,
+        link: `/${"kind" in item ? "collection" : "library"}/${item.id}`
+    }));
+
     const getSortedLibraryGames = (libraryId: number) => {
         const games = gamesByLibrary[libraryId] || [];
         return [...games].sort((a, b) => {
@@ -65,7 +75,6 @@ export default function HomeView() {
         });
     };
 
-    const hasNoContent = filteredAndSortedLibraries.length === 0 && filteredAndSortedCollections.length === 0;
     const allStatesLoaded = librariesState.isLoaded && collectionsState.isLoaded && gamesState.isLoaded;
 
     if (!allStatesLoaded) {
@@ -77,7 +86,7 @@ export default function HomeView() {
         );
     }
 
-    if (hasNoContent) {
+    if (homepageItems.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center h-[70vh] text-center gap-4">
                 <FolderOpenIcon size={64} className="text-muted"/>
@@ -105,39 +114,23 @@ export default function HomeView() {
     return (
         <div className="w-full">
             <div className="flex flex-col gap-4">
-                {(filteredAndSortedLibraries.length + filteredAndSortedCollections.length > 0) &&
-                    <div className="flex flex-col gap-2">
-                        <Link href="/search"
-                              className="flex flex-row gap-1 w-fit items-baseline text-foreground hover:underline">
-                            <p className="text-2xl font-bold mb-4">All games</p>
-                            <CaretRightIcon weight="bold" size={16}/>
-                        </Link>
-                        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,353px),1fr))]">
-                            {filteredAndSortedLibraries.length > 0 &&
-                                filteredAndSortedLibraries.map((library: LibrarySummaryDto) => (
-                                    <StartPageDisplayCard key={library.id} item={library}/>
-                                ))
-                            }
-                            {filteredAndSortedCollections.length > 0 &&
-                                filteredAndSortedCollections.map((collection: CollectionDto) => (
-                                    <StartPageDisplayCard key={collection.id} item={collection}/>
-                                ))
-                            }
-                        </div>
+                <div className="flex flex-col gap-2">
+                    <Link href="/search"
+                          className="flex flex-row gap-1 w-fit items-baseline text-foreground hover:underline">
+                        <p className="text-2xl font-bold mb-4">All games</p>
+                        <CaretRightIcon weight="bold" size={16}/>
+                    </Link>
+                    <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,353px),1fr))]">
+                        {homepageItems.map(({item, link}) => (
+                            <StartPageDisplayCard key={link} item={item}/>
+                        ))}
                     </div>
-                }
-                {filteredAndSortedLibraries.map((library) => (
-                    <CoverRow key={library.id} title={library.name}
-                              games={getSortedLibraryGames(library.id)}
+                </div>
+                {homepageItems.map(({item, link}) => (
+                    <CoverRow key={link} title={item.name}
+                              games={"kind" in item ? getSortedCollectionGames(item) : getSortedLibraryGames(item.id)}
                               playStatuses={playStatuses}
-                              link={"/library/" + library.id}
-                    />
-                ))}
-                {filteredAndSortedCollections.map((collection) => (
-                    <CoverRow key={collection.id} title={collection.name}
-                              games={getSortedCollectionGames(collection)}
-                              playStatuses={playStatuses}
-                              link={"/collection/" + collection.id}
+                              link={link}
                     />
                 ))}
             </div>

@@ -252,7 +252,7 @@ class CollectionService(
             Collection(
                 name = UUID.randomUUID().toString(), memberName = "Your favourites",
                 kind = CollectionKind.FAVOURITES, visibility = CollectionVisibility.PRIVATE,
-                owner = owner, favouritesOwnerId = ownerId, metadata = CollectionMetadata(displayOnHomepage = false)
+                owner = owner, favouritesOwnerId = ownerId
             )
         )
     }
@@ -260,9 +260,11 @@ class CollectionService(
     @Transactional
     fun updateOwned(dto: CollectionUpdateDto): CollectionDto {
         val collection = owned(dto.id)
-        require(dto.metadata == null) { "Homepage placement requires administrator access" }
+        require(dto.metadata?.displayOrder == null) { "Homepage ordering requires administrator access" }
         if (collection.kind == CollectionKind.FAVOURITES) {
-            require(dto.name == null && dto.description == null && dto.gameIds == null) { "Only visibility is editable" }
+            require(dto.name == null && dto.description == null && dto.gameIds == null) {
+                "Only display settings are editable for favourites"
+            }
         }
         return updateEntity(collection, dto)
     }

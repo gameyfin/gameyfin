@@ -19,6 +19,7 @@ import CollectionCreationModal from "Frontend/components/general/modals/Collecti
 import CollectionPrioritiesModal from "Frontend/components/general/modals/CollectionPrioritiesModal";
 import {pluginState} from "Frontend/state/PluginState";
 import UploadGameButton from "Frontend/components/general/modals/UploadGameButton";
+import SmartCollectionSuggestions from "Frontend/components/administration/SmartCollectionSuggestions";
 import BulkDeleteButton from "Frontend/components/general/BulkDeleteButton";
 
 function toggleSelection(selection: Set<number>, id: number) {
@@ -119,6 +120,7 @@ function GameManagementLayout({getConfig, formik}: any) {
             <div className="flex flex-wrap gap-3 items-baseline justify-between">
                 <h2 className="text-xl font-bold mt-8 mb-1">Collections</h2>
                 <div className="flex flex-row gap-2">
+                    <SmartCollectionSuggestions/>
                     <BulkDeleteButton entityLabel="collections"
                                       selectedItems={collections.filter(item => selectedCollections.has(item.id))}
                                       deleteItem={id => CollectionEndpoint.deleteCollection(id)}

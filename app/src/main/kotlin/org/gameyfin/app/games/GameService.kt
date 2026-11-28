@@ -414,6 +414,11 @@ class GameService(
             existingGame.keywords = it
             existingGame.metadata.fields["keywords"]?.source = newEditingSource()
         }
+        gameUpdateDto.series?.let {
+            require(it.all { name -> name.isNotBlank() && name.length <= 255 }) { "Invalid series name" }
+            existingGame.series = it.map(String::trim).distinct()
+            existingGame.metadata.fields["series"] = GameFieldMetadata(source = newEditingSource())
+        }
         gameUpdateDto.features?.let {
             existingGame.features = it.toMutableList()
             existingGame.metadata.fields["features"]?.source = newEditingSource()
@@ -677,6 +682,15 @@ class GameService(
             updatedGame.keywords,
             { game.keywords = it ?: emptyList() },
             updatedGame.metadata.fields["keywords"]
+        )
+
+        // Series
+        updateField(
+            "series",
+            game.series,
+            updatedGame.series,
+            { game.series = it ?: emptyList() },
+            updatedGame.metadata.fields["series"]
         )
 
         // Features
@@ -1256,6 +1270,10 @@ class GameService(
         }
         setFieldIfAbsent("keywords", metadata.keywords?.takeIf { it.isNotEmpty() }, metadataMap, sourcePlugin) {
             mergedGame.keywords = it.toList()
+        }
+        val series = metadata.series?.map(String::trim)?.filter { it.isNotEmpty() && it.length <= 255 }?.distinct()
+        setFieldIfAbsent("series", series?.takeIf { it.isNotEmpty() }, metadataMap, sourcePlugin) {
+            mergedGame.series = it
         }
         setFieldIfAbsent("features", metadata.features?.takeIf { it.isNotEmpty() }, metadataMap, sourcePlugin) {
             mergedGame.features = it.toList()

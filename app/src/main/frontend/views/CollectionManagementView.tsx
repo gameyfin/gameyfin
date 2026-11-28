@@ -50,7 +50,7 @@ export default function CollectionManagementView({owned = false}: { owned?: bool
         name: current.name,
         description: current.description ?? "",
         visibility: current.visibility,
-        metadata: owned ? undefined : {displayOnHomepage: current.metadata.displayOnHomepage}
+        metadata: {displayOnHomepage: current.metadata.displayOnHomepage}
     };
 
     async function handleSubmit(values: CollectionUpdateDto): Promise<void> {
@@ -130,8 +130,7 @@ export default function CollectionManagementView({owned = false}: { owned?: bool
                                     <h2 className="text-lg font-semibold">Display settings</h2>
                                     <CollectionVisibilitySelect value={formik.values.visibility}
                                                                 onChange={value => formik.setFieldValue("visibility", value)}/>
-                                    {!owned &&
-                                        <CheckboxInput label="Display on homepage" name="metadata.displayOnHomepage"/>}
+                                    <CheckboxInput label="Display on homepage" name="metadata.displayOnHomepage"/>
                                 </Card>
                             </div>
                         </div>

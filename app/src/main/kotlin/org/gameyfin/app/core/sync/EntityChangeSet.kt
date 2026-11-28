@@ -116,6 +116,7 @@ object EntityFieldMappings {
         "genres" to GameField.GENRES,
         "themes" to GameField.THEMES,
         "keywords" to GameField.KEYWORDS,
+        "series" to GameField.SERIES,
         "features" to GameField.FEATURES,
         "perspectives" to GameField.PERSPECTIVES,
         "metadata.fields" to GameField.FIELD_METADATA,

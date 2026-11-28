@@ -38,7 +38,8 @@ data class GameSummaryDto(
     /* Admin only */
     val path: String? = null,
     val downloadCount: Int? = null,
-    val matchConfirmed: Boolean? = null
+    val matchConfirmed: Boolean? = null,
+    val series: List<String>? = null
 )
 
 data class GameSyncDto(
