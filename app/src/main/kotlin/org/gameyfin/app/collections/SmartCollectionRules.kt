@@ -1,8 +1,10 @@
 package org.gameyfin.app.collections
 
 import jakarta.persistence.criteria.CriteriaBuilder
+import jakarta.persistence.criteria.CriteriaQuery
 import jakarta.persistence.criteria.Expression
 import jakarta.persistence.criteria.Predicate
+import jakarta.persistence.criteria.Root
 import org.gameyfin.app.collections.dto.SmartField
 import org.gameyfin.app.collections.dto.SmartMatch
 import org.gameyfin.app.collections.dto.SmartOperator
@@ -17,10 +19,10 @@ import org.springframework.data.jpa.domain.Specification
 import java.util.*
 
 internal object SmartCollectionRules {
-    private const val seriesMarks = "™©®"
+    private const val SERIES_MARKS = "™©®"
 
     fun normalizeSeriesName(value: String): String =
-        value.filter { it !in seriesMarks }.trim().lowercase(Locale.ROOT)
+        value.filter { it !in SERIES_MARKS }.trim().lowercase(Locale.ROOT)
 
     fun validate(root: SmartRule) {
         var count = 0
@@ -99,47 +101,56 @@ internal object SmartCollectionRules {
                 }
             }
 
-            if (rule.operator == SmartOperator.IS_EMPTY) return cb.isEmpty(game.get<List<String>>("series"))
-            val value = requireNotNull(rule.value).trim()
-            val suppliedOperator = requireNotNull(rule.operator)
-            val operator = when (suppliedOperator) {
-                SmartOperator.NOT_EQUALS -> SmartOperator.EQUALS
-                SmartOperator.NOT_CONTAINS -> SmartOperator.CONTAINS
-                SmartOperator.NOT_STARTS_WITH -> SmartOperator.STARTS_WITH
-                SmartOperator.NOT_STARTS_WITH_WORD -> SmartOperator.STARTS_WITH_WORD
-                else -> suppliedOperator
-            }
-            val positive = when (requireNotNull(rule.field)) {
-                SmartField.TITLE -> text(cb, game.get("title"), operator, value)
-                SmartField.LIBRARY -> cb.equal(game.get<Any>("library").get<Long>("id"), value.toLong())
-                SmartField.GENRE -> cb.isMember(enumValueOf<Genre>(value), game.get("genres"))
-                SmartField.THEME -> cb.isMember(enumValueOf<Theme>(value), game.get("themes"))
-                SmartField.PLATFORM -> cb.isMember(enumValueOf<Platform>(value), game.get("platforms"))
-                SmartField.DEVELOPER, SmartField.PUBLISHER, SmartField.KEYWORD, SmartField.SERIES -> {
-                    // A separate EXISTS per condition lets different values satisfy different rules.
-                    val subquery = requireNotNull(query).subquery(Int::class.javaObjectType)
-                    val owner = subquery.correlate(game)
-                    val attribute: Expression<String> = when (rule.field) {
-                        SmartField.DEVELOPER -> owner.join<Game, Company>("developers").get<String>("name")
-                        SmartField.PUBLISHER -> owner.join<Game, Company>("publishers").get<String>("name")
-                        SmartField.SERIES -> owner.join<Game, String>("series")
-                        else -> owner.join<Game, String>("keywords")
-                    }
-                    val condition = if (rule.field == SmartField.SERIES && operator == SmartOperator.EQUALS) {
-                        val name = seriesMarks.fold(attribute) { path, mark ->
-                            cb.function("replace", String::class.java, path, cb.literal(mark.toString()), cb.literal(""))
-                        }
-                        cb.equal(cb.lower(cb.trim(name)), normalizeSeriesName(value))
-                    } else {
-                        text(cb, attribute, operator, value)
-                    }
-                    cb.exists(subquery.select(cb.literal(1)).where(condition))
-                }
-            }
-            return if (operator != suppliedOperator) cb.not(positive) else positive
+            return conditionPredicate(rule, game, query, cb)
         }
 
         predicate(root)
+    }
+
+    private fun conditionPredicate(
+        rule: SmartRule,
+        game: Root<Game>,
+        query: CriteriaQuery<*>,
+        cb: CriteriaBuilder
+    ): Predicate {
+        if (rule.operator == SmartOperator.IS_EMPTY) return cb.isEmpty(game.get<List<String>>("series"))
+        val value = requireNotNull(rule.value).trim()
+        val suppliedOperator = requireNotNull(rule.operator)
+        val operator = when (suppliedOperator) {
+            SmartOperator.NOT_EQUALS -> SmartOperator.EQUALS
+            SmartOperator.NOT_CONTAINS -> SmartOperator.CONTAINS
+            SmartOperator.NOT_STARTS_WITH -> SmartOperator.STARTS_WITH
+            SmartOperator.NOT_STARTS_WITH_WORD -> SmartOperator.STARTS_WITH_WORD
+            else -> suppliedOperator
+        }
+        val positive = when (requireNotNull(rule.field)) {
+            SmartField.TITLE -> text(cb, game.get("title"), operator, value)
+            SmartField.LIBRARY -> cb.equal(game.get<Any>("library").get<Long>("id"), value.toLong())
+            SmartField.GENRE -> cb.isMember(enumValueOf<Genre>(value), game.get("genres"))
+            SmartField.THEME -> cb.isMember(enumValueOf<Theme>(value), game.get("themes"))
+            SmartField.PLATFORM -> cb.isMember(enumValueOf<Platform>(value), game.get("platforms"))
+            SmartField.DEVELOPER, SmartField.PUBLISHER, SmartField.KEYWORD, SmartField.SERIES -> {
+                // A separate EXISTS per condition lets different values satisfy different rules.
+                val subquery = query.subquery(Int::class.javaObjectType)
+                val owner = subquery.correlate(game)
+                val attribute: Expression<String> = when (rule.field) {
+                    SmartField.DEVELOPER -> owner.join<Game, Company>("developers").get<String>("name")
+                    SmartField.PUBLISHER -> owner.join<Game, Company>("publishers").get<String>("name")
+                    SmartField.SERIES -> owner.join<Game, String>("series")
+                    else -> owner.join<Game, String>("keywords")
+                }
+                val condition = if (rule.field == SmartField.SERIES && operator == SmartOperator.EQUALS) {
+                    val name = SERIES_MARKS.fold(attribute) { path, mark ->
+                        cb.function("replace", String::class.java, path, cb.literal(mark.toString()), cb.literal(""))
+                    }
+                    cb.equal(cb.lower(cb.trim(name)), normalizeSeriesName(value))
+                } else {
+                    text(cb, attribute, operator, value)
+                }
+                cb.exists(subquery.select(cb.literal(1)).where(condition))
+            }
+        }
+        return if (operator != suppliedOperator) cb.not(positive) else positive
     }
 
     private fun text(cb: CriteriaBuilder, path: Expression<String>, operator: SmartOperator, value: String): Predicate {

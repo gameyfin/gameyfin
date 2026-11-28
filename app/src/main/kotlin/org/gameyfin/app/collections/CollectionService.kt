@@ -60,7 +60,7 @@ class CollectionService(
     fun sync(since: Instant?, viewer: CollectionViewer): CollectionSyncDto {
         val serverTime = Instant.now()
 
-        val visible = collectionRepository.findAll(viewer.readable())
+        val visible = collectionRepository.findAll(viewer.readable()).toList()
         val cutoff = since?.minus(SYNC_SAFETY_WINDOW)
         val changed = if (cutoff == null) visible else visible.filter { it.updatedAt!!.isAfter(cutoff) }
         return CollectionSyncDto(
