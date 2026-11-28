@@ -29,10 +29,12 @@ export default function GameMetadataFields({initialValues, propertyEnumValues, s
     searchOnOpen?: boolean;
 }) {
     const availablePlatforms = useSnapshot(platformState).available;
+
     function sourceIcon(field: string) {
         const metadata = initialValues.metadata as GameMetadataAdminDto;
         return <GameMetadataSourceIcon source={metadata?.fields?.[field]}/>;
     }
+
     return (
         <GameMediaEditor searchOnOpen={searchOnOpen} sourceIcon={sourceIcon}>
             {({artwork, gallery}) => <>
@@ -128,6 +130,10 @@ export default function GameMetadataFields({initialValues, propertyEnumValues, s
                                         name="perspectives"
                                         label="Perspectives"
                                         labelSuffix={sourceIcon("perspectives")}/>
+                                </MetadataField>
+                                <MetadataField name="series">
+                                    <ArrayInput key="series" name="series" label="Series"
+                                                labelSuffix={sourceIcon("series")}/>
                                 </MetadataField>
                                 <MetadataField name="keywords">
                                     <ArrayInput key="keywords"

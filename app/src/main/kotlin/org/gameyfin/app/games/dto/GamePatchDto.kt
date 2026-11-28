@@ -22,6 +22,7 @@ enum class GameField(val adminOnly: Boolean = false) {
     GENRES,
     THEMES,
     KEYWORDS,
+    SERIES,
     FEATURES,
     PERSPECTIVES,
 
@@ -65,6 +66,7 @@ data class GamePatchValuesDto(
     val genres: List<Genre>? = null,
     val themes: List<Theme>? = null,
     val keywords: List<String>? = null,
+    val series: List<String>? = null,
     val features: List<GameFeature>? = null,
     val perspectives: List<PlayerPerspective>? = null,
     val images: List<ImageDto>? = null,

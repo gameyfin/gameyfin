@@ -12,6 +12,13 @@ interface GameRepository : JpaRepository<Game, Long>,
     org.springframework.data.jpa.repository.JpaSpecificationExecutor<Game> {
     fun existsByMetadataPath(path: String): Boolean
 
+    @Query("""
+        select g.id as id, g.title as title, d.name as developer, p.name as publisher, s as series
+        from Game g left join g.developers d left join g.publishers p left join g.series s
+        where g.title is not null
+    """)
+    fun findSmartSuggestionMetadata(): List<SmartSuggestionGameRow>
+
     @Query(
         """
         SELECT g FROM Game g JOIN g.platforms p
@@ -65,6 +72,14 @@ interface GameRepository : JpaRepository<Game, Long>,
     @Modifying
     @Query("UPDATE Game g SET g.updatedAt = :updatedAt WHERE g.id IN :ids")
     fun bumpUpdatedAt(@Param("ids") ids: Collection<Long>, @Param("updatedAt") updatedAt: Instant): Int
+}
+
+interface SmartSuggestionGameRow {
+    val id: Long
+    val title: String
+    val developer: String?
+    val publisher: String?
+    val series: String?
 }
 
 interface GameIndexEntry {

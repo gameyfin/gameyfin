@@ -24,7 +24,8 @@ data class GameUpdateDto(
     val header: GameImageSelectionDto? = null,
     val images: List<GameImageSelectionDto>? = null,
     val videoUrls: List<String>? = null,
-    val mediaOrder: List<String>? = null
+    val mediaOrder: List<String>? = null,
+    val series: List<String>? = null
 )
 
 /** Exactly one reference must be supplied. Upload keys name multipart file parts. */

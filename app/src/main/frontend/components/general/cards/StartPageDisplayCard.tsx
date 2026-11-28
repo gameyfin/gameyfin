@@ -2,6 +2,7 @@ import {Card, Chip} from "@heroui/react";
 import React, {useMemo} from "react";
 import LibrarySummaryDto from "Frontend/generated/org/gameyfin/app/libraries/dto/LibrarySummaryDto";
 import CollectionDto from "Frontend/generated/org/gameyfin/app/collections/dto/CollectionDto";
+import CollectionKind from "Frontend/generated/org/gameyfin/app/collections/entities/CollectionKind";
 import {useSnapshot} from "valtio/react";
 import {gameState} from "Frontend/state/GameState";
 import GameSummaryDto from "Frontend/generated/org/gameyfin/app/games/dto/GameSummaryDto";
@@ -19,11 +20,7 @@ export function StartPageDisplayCard({item}: StartPageDisplayCardProps) {
     const navigate = useNavigate();
 
     const isCollection = (libraryOrCollection: LibrarySummaryDto | CollectionDto): libraryOrCollection is CollectionDto => {
-        return 'description' in libraryOrCollection;
-    };
-
-    const isLibrary = (libraryOrCollection: LibrarySummaryDto | CollectionDto): libraryOrCollection is LibrarySummaryDto => {
-        return !('description' in libraryOrCollection);
+        return 'kind' in libraryOrCollection;
     };
 
     const gamesState = useSnapshot(gameState);
@@ -31,6 +28,8 @@ export function StartPageDisplayCard({item}: StartPageDisplayCardProps) {
     const randomImage = useMemo<ImageDto | null>(() => getRandomImage(), [item, gamesState.state, randomlyOrderedGamesByCollectionId]);
     const link = useMemo<string>(() => getLink(), [item]);
     const type = isCollection(item) ? 'Collection' : 'Library';
+    const smart = isCollection(item) && item.smartEnabled;
+    const favourites = isCollection(item) && item.kind === CollectionKind.FAVOURITES;
 
     /**
      * Gets a screenshot from a random game in the specified library or collection.
@@ -42,7 +41,7 @@ export function StartPageDisplayCard({item}: StartPageDisplayCardProps) {
 
         if (isCollection(item)) {
             games = randomlyOrderedGamesByCollectionId[item.id];
-        } else if (isLibrary(item)) {
+        } else {
             games = gamesState.randomlyOrderedGamesByLibraryId[item.id];
         }
 
@@ -53,13 +52,11 @@ export function StartPageDisplayCard({item}: StartPageDisplayCardProps) {
     function getLink(): string {
         if (isCollection(item)) {
             return `/collection/${item.id}`;
-        } else if (isLibrary(item)) {
-            return `/library/${item.id}`;
         }
-        return '#';
+        return `/library/${item.id}`;
     }
 
-    return randomImage && (
+    return (randomImage || favourites) && (
         <Card
             className="h-48 w-full max-w-96 relative overflow-hidden p-0 scale-95 hover:scale-100 shine transition-all select-none">
             <button
@@ -67,19 +64,20 @@ export function StartPageDisplayCard({item}: StartPageDisplayCardProps) {
                 onClick={() => navigate(link)}
                 className="relative h-full w-full cursor-pointer text-left"
                 aria-label={`Open ${type.toLowerCase()} ${item.name}`}
+                aria-description={smart ? "Smart collection" : undefined}
             >
-                <BlurhashImage
+                {randomImage && <BlurhashImage
                     src={`images/cover/${randomImage.id}`}
                     blurhash={randomImage.blurhash}
                     placeholderSize={{width: 32, height: 16}}
                     alt={`${item.name} background`}
                     className="absolute inset-0 h-full w-full object-cover brightness-40 z-0"
-                />
+                />}
                 <div className="flex flex-col gap-1 relative z-10 items-center justify-center h-full">
-                    <h2 className="text-white text-2xl font-bold text-center px-4">
+                    <h2 className={`text-2xl font-bold text-center px-4 ${randomImage ? "text-white" : "text-foreground"}`}>
                         {item.name}
                     </h2>
-                    <Chip size="sm" className="rounded-sm">{type}</Chip>
+                    <Chip size="sm" className="rounded-sm">{smart ? "Smart collection" : type}</Chip>
                 </div>
             </button>
         </Card>
