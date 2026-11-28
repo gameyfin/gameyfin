@@ -14,6 +14,9 @@ interface CollectionRepository : JpaRepository<Collection, Long>, JpaSpecificati
     @Query("select c.id from Collection c where c.smartEnabled = true order by c.id")
     fun findSmartIds(): List<Long>
 
+    @Query("select c.smartRules from Collection c where c.kind = org.gameyfin.app.collections.entities.CollectionKind.CURATED and c.smartRules is not null")
+    fun findCuratedSmartRules(): List<String>
+
     @Query("select g.id from Collection c join c.games g where c.id = :id and g.id in :gameIds")
     fun findMatchingMemberIds(@Param("id") id: Long, @Param("gameIds") gameIds: List<Long>): List<Long>
 

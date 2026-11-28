@@ -14,28 +14,41 @@ import ResponsiveDialog from "Frontend/components/layout/ResponsiveDialog";
 import {CollectionEndpoint} from "Frontend/generated/endpoints";
 import type SmartCollectionEditor from "Frontend/generated/org/gameyfin/app/collections/dto/SmartCollectionEditor";
 import CollectionVisibility from "Frontend/generated/org/gameyfin/app/collections/entities/CollectionVisibility";
+import type SmartCollectionSuggestion
+    from "Frontend/generated/org/gameyfin/app/collections/dto/SmartCollectionSuggestion";
 
 interface CollectionCreationModalProps {
+    suggestion?: SmartCollectionSuggestion;
     owned?: boolean;
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
 }
 
-export default function CollectionCreationModal({owned = false, isOpen, onOpenChange}: CollectionCreationModalProps) {
+export default function CollectionCreationModal({
+                                                    owned = false,
+                                                    isOpen,
+                                                    onOpenChange,
+                                                    suggestion
+                                                }: CollectionCreationModalProps) {
     return <Modal>
         <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
             <ResponsiveDialog size="lg" scroll="inside" className="max-w-4xl">
                 <Modal.Dialog>
-                    {({close}) => isOpen && <CollectionCreationForm owned={owned} close={close}/>}
+                    {({close}) => isOpen &&
+                        <CollectionCreationForm owned={owned} close={close} suggestion={suggestion}/>}
                 </Modal.Dialog>
             </ResponsiveDialog>
         </Modal.Backdrop>
     </Modal>;
 }
 
-function CollectionCreationForm({owned, close}: { owned: boolean; close: () => void }) {
-    const [smart, setSmart] = useState(false);
-    const [query, setQuery] = useState(() => toRuleGroup());
+function CollectionCreationForm({owned, close, suggestion}: {
+    owned: boolean;
+    close: () => void;
+    suggestion?: SmartCollectionSuggestion;
+}) {
+    const [smart, setSmart] = useState(!!suggestion);
+    const [query, setQuery] = useState(() => toRuleGroup(suggestion?.rule));
     const [editor, setEditor] = useState<SmartCollectionEditor>();
     const [editorError, setEditorError] = useState(false);
     const [submitError, setSubmitError] = useState(false);
@@ -59,7 +72,7 @@ function CollectionCreationForm({owned, close}: { owned: boolean; close: () => v
 
     return <Formik
         initialValues={{
-            name: "",
+            name: suggestion?.name ?? "",
             description: "",
             visibility: owned ? CollectionVisibility.PRIVATE : CollectionVisibility.PUBLIC
         }}
@@ -95,7 +108,7 @@ function CollectionCreationForm({owned, close}: { owned: boolean; close: () => v
                                placeholder="Enter collection description"/>
                 <CollectionVisibilitySelect value={formik.values.visibility}
                                             onChange={value => formik.setFieldValue("visibility", value)}/>
-                <Switch isSelected={smart} isDisabled={formik.isSubmitting} onChange={setSmart}>
+                <Switch isSelected={smart} isDisabled={formik.isSubmitting} onChange={setSmart} className="mt-4">
                     <Switch.Content>
                         <Switch.Control><Switch.Thumb/></Switch.Control>
                         <Label>Smart Collection</Label>

@@ -99,6 +99,7 @@ const gamePatchMapping: PatchMapping<GameField> = {
     [GameField.DEVELOPERS]: [{value: "developers", summary: "developers", full: "developers"}],
     [GameField.GENRES]: [{value: "genres", summary: "genres", full: "genres"}],
     [GameField.THEMES]: [{value: "themes", summary: "themes", full: "themes"}],
+    [GameField.SERIES]: [{value: "series", summary: "series", full: "series"}],
     [GameField.KEYWORDS]: [{value: "keywords", summary: "keywords", full: "keywords"}],
     [GameField.FEATURES]: [{value: "features", summary: "features", full: "features"}],
     [GameField.PERSPECTIVES]: [{value: "perspectives", summary: "perspectives", full: "perspectives"}],

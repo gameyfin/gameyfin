@@ -131,6 +131,10 @@ export default function GameMetadataFields({initialValues, propertyEnumValues, s
                                         label="Perspectives"
                                         labelSuffix={sourceIcon("perspectives")}/>
                                 </MetadataField>
+                                <MetadataField name="series">
+                                    <ArrayInput key="series" name="series" label="Series"
+                                                labelSuffix={sourceIcon("series")}/>
+                                </MetadataField>
                                 <MetadataField name="keywords">
                                     <ArrayInput key="keywords"
                                                 name="keywords"

@@ -26,7 +26,7 @@ internal fun Game.uploadDraft(): GameUpdateDto = GameUpdateDto(
     coverUrl = null, headerUrl = null, comment = comment, summary = summary,
     developers = developers.map { it.name }, publishers = publishers.map { it.name },
     genres = genres, themes = themes, features = features, perspectives = perspectives, keywords = keywords,
-    metadata = null,
+    metadata = null, series = series,
     cover = coverImage?.originalUrl?.let { GameImageSelectionDto(url = it) },
     header = headerImage?.originalUrl?.let { GameImageSelectionDto(url = it) },
     images = images.mapNotNull { it.originalUrl?.let { url -> GameImageSelectionDto(url = url) } },

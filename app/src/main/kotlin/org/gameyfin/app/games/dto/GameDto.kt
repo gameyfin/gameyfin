@@ -24,6 +24,7 @@ sealed interface GameDto {
     val developers: List<String>?
     val genres: List<Genre>?
     val themes: List<Theme>?
+    val series: List<String>?
     val keywords: List<String>?
     val features: List<GameFeature>?
     val perspectives: List<PlayerPerspective>?
@@ -58,7 +59,8 @@ data class GameUserDto(
     override val images: List<ImageDto>?,
     override val videoUrls: List<String>?,
     override val metadata: GameMetadataUserDto,
-    override val mediaOrder: List<String> = emptyList()
+    override val mediaOrder: List<String> = emptyList(),
+    override val series: List<String>? = null
 ) : GameDto
 
 @JsonInclude(JsonInclude.Include.ALWAYS)
@@ -86,5 +88,6 @@ data class GameAdminDto(
     override val images: List<ImageDto>?,
     override val videoUrls: List<String>?,
     override val metadata: GameMetadataAdminDto,
-    override val mediaOrder: List<String> = emptyList()
+    override val mediaOrder: List<String> = emptyList(),
+    override val series: List<String>? = null
 ) : GameDto

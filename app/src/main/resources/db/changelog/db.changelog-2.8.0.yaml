@@ -257,3 +257,34 @@ databaseChangeLog:
               - column:
                   name: SMART_RULES
                   type: clob
+
+  - changeSet:
+      id: 2.8.0-game-series
+      author: gameyfin
+      changes:
+        - createTable:
+            tableName: GAME_SERIES
+            columns:
+              - column:
+                  name: GAME_ID
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: SERIES
+                  type: varchar(255)
+        - addForeignKeyConstraint:
+            baseTableName: GAME_SERIES
+            baseColumnNames: GAME_ID
+            referencedTableName: GAME
+            referencedColumnNames: ID
+            constraintName: FK_GAME_SERIES_GAME
+        - createIndex:
+            tableName: GAME_SERIES
+            indexName: IDX_GAME_SERIES_GAME
+            columns:
+              - column:
+                  name: GAME_ID
+      rollback:
+        - dropTable:
+            tableName: GAME_SERIES

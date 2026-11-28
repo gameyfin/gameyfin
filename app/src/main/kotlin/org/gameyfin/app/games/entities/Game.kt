@@ -73,6 +73,9 @@ class Game(
     @ElementCollection(fetch = FetchType.EAGER)
     var keywords: List<String> = emptyList(),
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    var series: List<String> = emptyList(),
+
     @ElementCollection(targetClass = GameFeature::class, fetch = FetchType.EAGER)
     var features: List<GameFeature> = emptyList(),
 

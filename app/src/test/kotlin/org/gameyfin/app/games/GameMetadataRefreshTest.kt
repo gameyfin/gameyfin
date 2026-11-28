@@ -119,6 +119,7 @@ class GameMetadataRefreshTest {
 
         assertEquals(emptyList(), provider.titleSearches)
         assertEquals("Updated description", game.summary)
+        assertEquals(listOf("Example series"), game.series)
     }
 
     @Test
@@ -151,6 +152,8 @@ class GameMetadataRefreshTest {
     @Test
     fun `recovery preserves user supplied fields`() {
         val userSource = GameFieldMetadata(source = GameFieldUserSource(user = mockk()))
+        game.series = listOf("My series")
+        game.metadata.fields["series"] = GameFieldMetadata(source = GameFieldUserSource(user = mockk()))
         game.summary = "My notes"
         game.metadata.fields["summary"] = userSource
         val provider = RefreshProvider(listOf(metadata().copy(userRating = 90)))
@@ -159,6 +162,7 @@ class GameMetadataRefreshTest {
         assertNotNull(service.updateMetadata(game))
 
         assertEquals("My notes", game.summary)
+        assertEquals(listOf("My series"), game.series)
         assertSame(userSource, game.metadata.fields["summary"])
         assertEquals(90, game.userRating)
     }
@@ -199,7 +203,7 @@ class GameMetadataRefreshTest {
 
     private fun metadata(id: String = originalId, description: String = "Updated description") = PluginMetadata(
         originalId = id, title = "Example Game", description = description,
-        platforms = setOf(Platform.PC_MICROSOFT_WINDOWS)
+        platforms = setOf(Platform.PC_MICROSOFT_WINDOWS), series = setOf("Example series")
     )
 
     // Models a provider that can search uncached entries but cannot retrieve their IDs after restart.

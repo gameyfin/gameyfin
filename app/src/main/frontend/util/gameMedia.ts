@@ -50,6 +50,7 @@ export function metadataInitialValues(game: GameDto): GameMetadataFormValues {
         features: snapshot.features ?? [],
         perspectives: snapshot.perspectives ?? [],
         keywords: snapshot.keywords ?? [],
+        series: snapshot.series ?? [],
         mediaCover: snapshot.cover ? existing(snapshot.cover.id, "cover") : undefined,
         mediaHeader: snapshot.header ? existing(snapshot.header.id, "header") : undefined,
         mediaImages: (snapshot.images ?? []).map((image, index) => ({
@@ -101,7 +102,7 @@ export async function uploadedImages(files: File[]): Promise<DraftImage[]> {
 export function metadataUpdate(initial: GameMetadataFormValues, values: GameMetadataFormValues): GameUpdateDto {
     const update: GameUpdateDto = {id: initial.id};
     const fields = ["title", "platforms", "release", "comment", "summary", "developers", "publishers",
-        "genres", "themes", "features", "perspectives", "keywords"] as const;
+        "genres", "themes", "features", "perspectives", "keywords", "series"] as const;
     for (const field of fields) {
         if (JSON.stringify(initial[field]) !== JSON.stringify(values[field])) {
             Object.assign(update, {[field]: values[field]});
