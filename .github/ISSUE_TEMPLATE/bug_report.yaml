@@ -59,12 +59,14 @@ body:
     validations:
       required: true
       
-  - type: input
-    id: dbms
+  - type: dropdown
+    id: dbms-type
     attributes:
       label: Database
-      description: What DBMS are you using?
-      placeholder: H2 or Postgres
+      description: What database are you using with Gameyfin?
+      options:
+        - H2
+        - Postgres
     validations:
       required: true
 
