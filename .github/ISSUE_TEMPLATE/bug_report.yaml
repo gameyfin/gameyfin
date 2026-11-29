@@ -58,6 +58,15 @@ body:
         - Other (please specify in Additional Context)
     validations:
       required: true
+      
+  - type: input
+    id: dbms
+    attributes:
+      label: Database
+      description: What DBMS are you using?
+      placeholder: H2 or Postgres
+    validations:
+      required: true
 
   - type: input
     id: browser
