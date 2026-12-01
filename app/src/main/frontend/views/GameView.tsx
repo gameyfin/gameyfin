@@ -5,7 +5,7 @@ import {GameCover} from "Frontend/components/general/covers/GameCover";
 import GameDownloadButtons from "Frontend/components/general/input/GameDownloadButtons";
 import ImageCarousel from "Frontend/components/general/covers/ImageCarousel";
 import BlurhashImage from "Frontend/components/general/covers/BlurhashImage";
-import {Button, Chip, Dropdown, Link, Separator, Surface, Tooltip, useOverlayState} from "@heroui/react";
+import {Button, Chip, Dropdown, Link, Separator, Tooltip, useOverlayState} from "@heroui/react";
 import {isAdmin} from "Frontend/util/utils";
 import {gameState, useFullGame} from "Frontend/state/GameState";
 import {useCollectionIdsOfGame} from "Frontend/state/derived";
@@ -65,6 +65,7 @@ function DiscoveryChips({items, filter, label}: {
 }
 
 const coverAspectRatio = 12 / 17;
+const gameDescriptionClassName = "max-w-prose text-base text-justify lg:max-w-none";
 
 function RelatedGames({games, coverHeight}: { games: readonly GameSummaryDto[]; coverHeight: number }) {
     const row = useRef<HTMLUListElement>(null);
@@ -263,29 +264,31 @@ export default function GameView() {
                     </div>
                 </header>
 
-                {game.comment?.trim() &&
-                    <Surface render={(props) => <aside {...props} aria-labelledby="game-information-heading"/>}
-                             variant="secondary" className="rounded-xl p-4">
-                        <h3 id="game-information-heading"
-                            className="mb-2 flex items-center gap-1 text-sm font-semibold">
-                            <InfoIcon size={16} weight="fill" aria-hidden="true"/>
-                            Information
-                        </h3>
-                        <MarkdownContent>{game.comment}</MarkdownContent>
-                    </Surface>}
-
                 <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_max-content] lg:gap-12">
-                    <section aria-labelledby="game-summary" className="flex min-w-0 flex-col gap-4">
-                        <h2 id="game-summary" className="text-xl font-semibold">Summary</h2>
-                        {game.summary?.trim() ?
-                            <MarkdownContent
-                                className="max-w-prose text-base text-justify lg:max-w-none">{game.summary}</MarkdownContent> :
-                            <p className="text-muted">No summary available</p>}
-                        <div className="flex flex-wrap gap-1.5 empty:hidden">
-                            <DiscoveryChips items={game.genres} filter="genre" label="Genres"/>
-                            <DiscoveryChips items={game.themes} filter="theme" label="Themes"/>
-                        </div>
-                    </section>
+                    <div
+                        className="flex min-w-0 flex-col items-stretch gap-16 self-start xl:flex-row-reverse xl:flex-wrap">
+                        {game.comment?.trim() &&
+                            <section aria-labelledby="game-information-heading"
+                                     className="min-w-0 xl:grow xl:basis-[min(100%,24rem)]">
+                                <h2 id="game-information-heading"
+                                    className="text-xl font-semibold mb-4 flex flex-row gap-1 items-center">
+                                    <InfoIcon weight="fill"/>
+                                    Read Me
+                                </h2>
+                                <MarkdownContent className={gameDescriptionClassName}>{game.comment}</MarkdownContent>
+                            </section>}
+                        <section aria-labelledby="game-summary"
+                                 className="flex min-w-0 flex-col gap-4 xl:grow xl:basis-[min(100%,24rem)]">
+                            <h2 id="game-summary" className="text-xl font-semibold">Summary</h2>
+                            {game.summary?.trim() ?
+                                <MarkdownContent className={gameDescriptionClassName}>{game.summary}</MarkdownContent> :
+                                <p className="text-muted">No summary available</p>}
+                            <div className="flex flex-wrap gap-1.5 empty:hidden">
+                                <DiscoveryChips items={game.genres} filter="genre" label="Genres"/>
+                                <DiscoveryChips items={game.themes} filter="theme" label="Themes"/>
+                            </div>
+                        </section>
+                    </div>
                     <div className="flex min-w-0 flex-col gap-4">
                         <GameScores data={social.data} critic={game.criticRating} external={game.userRating}/>
                         <GameRatingInput key={`${game.id}:${social.memberId}`} social={social}/>
