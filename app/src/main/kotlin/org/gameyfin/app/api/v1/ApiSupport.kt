@@ -50,6 +50,7 @@ fun Game.publicGame() = GameV1(
     comment,
     userRating,
     criticRating,
+    series.toList(),
     publishers.map { it.name },
     developers.map { it.name },
     genres.map { it.name },

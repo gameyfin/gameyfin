@@ -4652,6 +4652,12 @@
             ],
             "format": "int32"
           },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "publishers": {
             "type": "array",
             "items": {
@@ -4766,6 +4772,7 @@
           "platforms",
           "publishers",
           "release",
+          "series",
           "summary",
           "themes",
           "title",
@@ -5222,6 +5229,15 @@
             }
           },
           "keywords": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "series": {
             "type": [
               "array",
               "null"

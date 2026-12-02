@@ -116,6 +116,7 @@ class CatalogServiceV1(
             "release",
             "summary",
             "comment",
+            "series",
             "publishers",
             "developers",
             "genres",
@@ -125,6 +126,9 @@ class CatalogServiceV1(
             "keywords"
         )
         validatePatch(values, fields, setOf("release", "summary", "comment"))
+        values["series"]?.let { series ->
+            require(series is List<*> && series.all { it is String }) { "Series must be an array of names" }
+        }
         val patch = convert(values, GamePatchV1::class.java)
         patch.title?.let(::validateName)
         val game = gameEntity(id)
@@ -133,7 +137,7 @@ class CatalogServiceV1(
         if ("summary" in values && patch.summary == null) game.summary = null
         if ("comment" in values && patch.comment == null) game.comment = null
         val source = gameService.editingSourceFactory()
-        values.keys.forEach { field ->
+        (values.keys - "series").forEach { field ->
             game.metadata.fields[field]?.let { it.source = source() }
                 ?: run { game.metadata.fields[field] = GameFieldMetadata(source = source()) }
         }
@@ -161,7 +165,7 @@ class CatalogServiceV1(
         null, null, patch.comment, patch.summary, patch.developers, patch.publishers,
         patch.genres?.map { apiEnum<Genre>(it) }, patch.themes?.map { apiEnum<Theme>(it) },
         patch.features?.map { apiEnum<GameFeature>(it) }, patch.perspectives?.map { apiEnum<PlayerPerspective>(it) },
-        patch.keywords, null
+        patch.keywords, null, series = patch.series
     )
 
     @Transactional
