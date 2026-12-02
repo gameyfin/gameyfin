@@ -23,7 +23,9 @@ allprojects {
 }
 
 plugins {
-    kotlin("jvm")
+    alias(libs.plugins.kotlin.jvm)
+    // Register the kapt version before the app applies it from the Kotlin plugin classpath.
+    alias(libs.plugins.kotlin.kapt) apply false
 }
 
 tasks.named<Jar>("jar") {

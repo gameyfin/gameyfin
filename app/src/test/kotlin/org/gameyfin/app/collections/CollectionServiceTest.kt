@@ -11,7 +11,6 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.data.jpa.domain.Specification
-import org.springframework.data.repository.findByIdOrNull
 import java.time.Instant
 import java.util.*
 import kotlin.test.*
@@ -147,7 +146,7 @@ class CollectionServiceTest {
 
     @Test
     fun `getById should throw when not found`() {
-        every { repository.findByIdOrNull(42L) } returns null
+        every { repository.findById(42L) } returns Optional.empty()
         assertFailsWith<IllegalArgumentException> { service.getById(42L) }
     }
 

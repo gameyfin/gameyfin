@@ -7,7 +7,7 @@ import io.mockk.verify
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.springframework.data.repository.findByIdOrNull
+import java.util.Optional
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -30,7 +30,7 @@ class DatabasePluginStatusProviderTest {
     @Test
     fun `isPluginDisabled should return true when plugin is disabled`() {
         val entry = PluginManagementEntry("test-plugin", priority = 1)
-        every { pluginManagementRepository.findByIdOrNull("test-plugin") } returns entry
+        every { pluginManagementRepository.findById("test-plugin") } returns Optional.of(entry)
 
         val result = statusProvider.isPluginDisabled("test-plugin")
 
@@ -40,7 +40,7 @@ class DatabasePluginStatusProviderTest {
     @Test
     fun `isPluginDisabled should return false when plugin is enabled`() {
         val entry = PluginManagementEntry("test-plugin", enabled = true, priority = 1)
-        every { pluginManagementRepository.findByIdOrNull("test-plugin") } returns entry
+        every { pluginManagementRepository.findById("test-plugin") } returns Optional.of(entry)
 
         val result = statusProvider.isPluginDisabled("test-plugin")
 
@@ -49,7 +49,7 @@ class DatabasePluginStatusProviderTest {
 
     @Test
     fun `isPluginDisabled should return true when plugin entry not found`() {
-        every { pluginManagementRepository.findByIdOrNull("unknown-plugin") } returns null
+        every { pluginManagementRepository.findById("unknown-plugin") } returns Optional.empty()
 
         val result = statusProvider.isPluginDisabled("unknown-plugin")
 
@@ -59,7 +59,7 @@ class DatabasePluginStatusProviderTest {
     @Test
     fun `disablePlugin should set enabled to false and save`() {
         val entry = PluginManagementEntry("test-plugin", enabled = true, priority = 1)
-        every { pluginManagementRepository.findByIdOrNull("test-plugin") } returns entry
+        every { pluginManagementRepository.findById("test-plugin") } returns Optional.of(entry)
         every { pluginManagementRepository.save(entry) } returns entry
 
         statusProvider.disablePlugin("test-plugin")
@@ -70,7 +70,7 @@ class DatabasePluginStatusProviderTest {
 
     @Test
     fun `disablePlugin should do nothing when plugin entry not found`() {
-        every { pluginManagementRepository.findByIdOrNull("unknown-plugin") } returns null
+        every { pluginManagementRepository.findById("unknown-plugin") } returns Optional.empty()
 
         statusProvider.disablePlugin("unknown-plugin")
 
@@ -80,7 +80,7 @@ class DatabasePluginStatusProviderTest {
     @Test
     fun `disablePlugin should handle already disabled plugin`() {
         val entry = PluginManagementEntry("test-plugin", priority = 1)
-        every { pluginManagementRepository.findByIdOrNull("test-plugin") } returns entry
+        every { pluginManagementRepository.findById("test-plugin") } returns Optional.of(entry)
         every { pluginManagementRepository.save(entry) } returns entry
 
         statusProvider.disablePlugin("test-plugin")
@@ -92,7 +92,7 @@ class DatabasePluginStatusProviderTest {
     @Test
     fun `enablePlugin should set enabled to true and save`() {
         val entry = PluginManagementEntry("test-plugin", priority = 1)
-        every { pluginManagementRepository.findByIdOrNull("test-plugin") } returns entry
+        every { pluginManagementRepository.findById("test-plugin") } returns Optional.of(entry)
         every { pluginManagementRepository.save(entry) } returns entry
 
         statusProvider.enablePlugin("test-plugin")
@@ -103,7 +103,7 @@ class DatabasePluginStatusProviderTest {
 
     @Test
     fun `enablePlugin should do nothing when plugin entry not found`() {
-        every { pluginManagementRepository.findByIdOrNull("unknown-plugin") } returns null
+        every { pluginManagementRepository.findById("unknown-plugin") } returns Optional.empty()
 
         statusProvider.enablePlugin("unknown-plugin")
 
@@ -113,7 +113,7 @@ class DatabasePluginStatusProviderTest {
     @Test
     fun `enablePlugin should handle already enabled plugin`() {
         val entry = PluginManagementEntry("test-plugin", enabled = true, priority = 1)
-        every { pluginManagementRepository.findByIdOrNull("test-plugin") } returns entry
+        every { pluginManagementRepository.findById("test-plugin") } returns Optional.of(entry)
         every { pluginManagementRepository.save(entry) } returns entry
 
         statusProvider.enablePlugin("test-plugin")
@@ -125,7 +125,7 @@ class DatabasePluginStatusProviderTest {
     @Test
     fun `should handle multiple enable and disable calls`() {
         val entry = PluginManagementEntry("test-plugin", priority = 1)
-        every { pluginManagementRepository.findByIdOrNull("test-plugin") } returns entry
+        every { pluginManagementRepository.findById("test-plugin") } returns Optional.of(entry)
         every { pluginManagementRepository.save(entry) } returns entry
 
         statusProvider.enablePlugin("test-plugin")
@@ -145,8 +145,8 @@ class DatabasePluginStatusProviderTest {
         val entry1 = PluginManagementEntry("plugin1", priority = 1)
         val entry2 = PluginManagementEntry("plugin2", enabled = true, priority = 2)
 
-        every { pluginManagementRepository.findByIdOrNull("plugin1") } returns entry1
-        every { pluginManagementRepository.findByIdOrNull("plugin2") } returns entry2
+        every { pluginManagementRepository.findById("plugin1") } returns Optional.of(entry1)
+        every { pluginManagementRepository.findById("plugin2") } returns Optional.of(entry2)
         every { pluginManagementRepository.save(any()) } returnsArgument 0
 
         statusProvider.enablePlugin("plugin1")

@@ -4,7 +4,7 @@
 # To regenerate this file, run: ./gradlew :plugin-api:dependencies --write-locks
 com.fasterxml.jackson.core:jackson-annotations:2.23=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.github.zafarkhaja:java-semver:0.10.2=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
-io.github.oshai:kotlin-logging-jvm:8.0.4=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+io.github.oshai:kotlin-logging-jvm:8.0.7=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.bouncycastle:bcpg-jdk18on:1.84=kotlinBouncyCastleConfiguration
 org.bouncycastle:bcpkix-jdk18on:1.84=kotlinBouncyCastleConfiguration
 org.bouncycastle:bcprov-jdk18on:1.84=kotlinBouncyCastleConfiguration
@@ -38,7 +38,7 @@ org.jetbrains.kotlin:kotlin-stdlib:2.4.21=compileClasspath,kotlinBuildToolsApiCl
 org.jetbrains.kotlin:kotlin-tooling-core:2.4.21=kotlinAbiValidationCompatClasspath,kotlinBuildToolsApiClasspath,kotlinCompilerClasspath
 org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0=kotlinAbiValidationCompatClasspath,kotlinBuildToolsApiClasspath,kotlinCompilerClasspath,kotlinKlibCommonizerClasspath
 org.jetbrains:annotations:13.0=compileClasspath,kotlinAbiValidationCompatClasspath,kotlinBuildToolsApiClasspath,kotlinCompilerClasspath,kotlinCompilerPluginClasspathMain,kotlinCompilerPluginClasspathTest,kotlinKlibCommonizerClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
-org.pf4j:pf4j:3.15.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.pf4j:pf4j:3.16.1=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.slf4j:slf4j-api:2.0.6=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 tools.jackson.core:jackson-core:3.3.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 tools.jackson.core:jackson-databind:3.3.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
