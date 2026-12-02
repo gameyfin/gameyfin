@@ -63,7 +63,9 @@ function ViewWithAuth() {
     const navigate = useNavigate();
     const {pathname} = useLocation();
     const isSetupRoute = pathname === "/setup" || pathname === "/setup/";
-    const canLoadCollections = !isSetupRoute && !pathname.startsWith("/login");
+    const isInvitationRoute = pathname === "/accept-invitation" || pathname === "/accept-invitation/";
+    const canSynchronize = !isSetupRoute && !isInvitationRoute;
+    const canLoadCollections = canSynchronize && !pathname.startsWith("/login");
     const identity = `${auth.state.user?.id ?? "anonymous"}:${[...(auth.state.user?.roles ?? [])].sort().join(",")}`;
 
     useLayoutEffect(() => {
@@ -73,8 +75,8 @@ function ViewWithAuth() {
     }, [identity, auth.state.initializing, auth.state.loading, canLoadCollections]);
 
     useEffect(() => {
-        // Setup has no user yet; protected synchronization would send it back through login.
-        if (isSetupRoute || auth.state.initializing || auth.state.loading) return;
+        // Setup and invitation acceptance must work without protected application data.
+        if (!canSynchronize || auth.state.initializing || auth.state.loading) return;
 
         // The persistent cache is bound to the user and its roles, so cached data never leaks between users
         const user = auth.state.user;
@@ -106,7 +108,7 @@ function ViewWithAuth() {
             resetTaskState();
             resetDownloadSessionState();
         };
-    }, [identity, auth.state.initializing, auth.state.loading, isSetupRoute]);
+    }, [identity, auth.state.initializing, auth.state.loading, canSynchronize]);
 
     return <>
         <IconContext.Provider value={{size: 20}}>
