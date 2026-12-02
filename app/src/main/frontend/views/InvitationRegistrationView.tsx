@@ -1,8 +1,7 @@
-import {Button, Card, Spinner, toast} from "@heroui/react";
-import {useNavigate, useSearchParams} from "react-router";
-import {Form, Formik} from "formik";
-import Input from "Frontend/components/general/input/Input";
-import * as Yup from "yup";
+import {Card, Spinner, toast} from "@heroui/react";
+import {Link, useNavigate, useSearchParams} from "react-router";
+import {FormikHelpers} from "formik";
+import RegistrationForm, {RegistrationHeader, RegistrationValues} from "Frontend/components/general/RegistrationForm";
 import {RegistrationEndpoint} from "Frontend/generated/endpoints";
 import {useAuth} from "Frontend/util/auth";
 import React, {useEffect, useState} from "react";
@@ -11,23 +10,28 @@ import UserInvitationAcceptanceResult
     from "Frontend/generated/org/gameyfin/app/users/enums/UserInvitationAcceptanceResult";
 
 export default function InvitationRegistrationView() {
-    const {login} = useAuth();
+    const {login, state} = useAuth();
+    const isSignedIn = Boolean(state.user);
+    const isCheckingSession = state.initializing || state.loading;
     const [searchParams] = useSearchParams();
     const token = searchParams.get("token");
-    const [invitation, setInvitation] = useState<{ token: string; email?: string; error?: string }>();
+    const [invitation, setInvitation] = useState<{ token: string; email?: string; emailRequired?: boolean; error?: string }>();
     const email = invitation?.token === token ? invitation.email : undefined;
     const error = !token ? "Invalid invitation token" : invitation?.token === token ? invitation.error : undefined;
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (!token) return;
+        if (!token || isCheckingSession || isSignedIn) return;
 
         let active = true;
         setInvitation(undefined);
-        RegistrationEndpoint.getInvitationRecipientEmail(token)
-            .then(email => {
+        Promise.all([
+            RegistrationEndpoint.getInvitationRecipientEmail(token),
+            RegistrationEndpoint.isEmailRequired().catch(() => false)
+        ])
+            .then(([email, emailRequired]) => {
                 if (active) setInvitation(email
-                    ? {token, email}
+                    ? {token, email, emailRequired}
                     : {token, error: "Invalid invitation token"});
             })
             .catch(error => {
@@ -40,10 +44,10 @@ export default function InvitationRegistrationView() {
         return () => {
             active = false;
         };
-    }, [token]);
+    }, [token, isCheckingSession, isSignedIn]);
 
-    async function register(values: any, formik: any) {
-        if (!token || !email) return;
+    async function register(values: RegistrationValues, {setFieldError}: FormikHelpers<RegistrationValues>) {
+        if (!token || !email || isCheckingSession || isSignedIn) return;
 
         let result = await RegistrationEndpoint.acceptInvitation(token, {
             email: email,
@@ -68,7 +72,7 @@ export default function InvitationRegistrationView() {
                 break;
             }
             case UserInvitationAcceptanceResult.USERNAME_TAKEN:
-                formik.setFieldError("username", "Username is already taken");
+                setFieldError("username", "Username is already taken");
                 break;
             case UserInvitationAcceptanceResult.TOKEN_EXPIRED:
                 setInvitation({token, error: "Invitation token has expired"});
@@ -82,62 +86,36 @@ export default function InvitationRegistrationView() {
 
     return (
         <div className="flex flex-row grow items-center justify-center min-h-dvh w-full p-4 gradient-primary">
-            <Card className="p-4 w-full max-w-[468px]">
+            <Card className="w-full max-w-lg p-4 sm:p-6">
                 <Card.Header className="mb-4">
-                    <img
-                        className="h-28 w-full content-center"
-                        src="/images/Logo.svg"
-                        alt="Gameyfin Logo"
-                    />
+                    <RegistrationHeader>
+                        <h1 className="text-2xl font-semibold">Create your Gameyfin account</h1>
+                    </RegistrationHeader>
                 </Card.Header>
                 <Card.Content>
-                    {error ?
+                    {isCheckingSession ?
+                        <div role="status" aria-label="Checking session" className="flex justify-center">
+                            <Spinner/>
+                        </div>
+                        : isSignedIn ?
+                        <div className="space-y-4 text-center">
+                            <p>You are already signed in. To accept this invitation, open the link in a private window or sign out and reopen it.</p>
+                            <Link to="/" className="text-accent underline">Back to home</Link>
+                        </div>
+                        : error ?
                         <p role="alert"
                            className="flex flex-row grow justify-center items-center gap-2 text-danger text-2xl font-bold">
                             <WarningIcon weight="fill"/>
                             {error}
                         </p>
                         : email ?
-                            <Formik
-                                enableReinitialize={true}
-                                initialValues={{
-                                    username: "",
-                                    email: email,
-                                    password: "",
-                                    passwordRepeat: ""
-                                }}
-                                validationSchema={Yup.object({
-                                    username: Yup.string()
-                                        .required('Required'),
-                                    password: Yup.string()
-                                        .min(8, 'Password must be at least 8 characters long')
-                                        .required('Required'),
-                                    email: Yup.string()
-                                        .email()
-                                        .required('Required'),
-                                    passwordRepeat: Yup.string()
-                                        .equals([Yup.ref('password')], 'Passwords do not match')
-                                        .required('Required')
-                                })}
-                                onSubmit={register}>
-                                {(formik: { isSubmitting: any; isValid: boolean; }) => (
-                                    <Form>
-                                        <p className="text-xl text-center mb-8">Register a new account</p>
-                                        <Input label="Email" name="email" type="email" value={email} isDisabled/>
-                                        <Input label="Username" name="username" autoComplete="username"/>
-                                        <Input label="Password" name="password" type="password"
-                                               autoComplete="new-password"/>
-                                        <Input label="Password (repeat)" name="passwordRepeat" type="password"
-                                               autoComplete="new-password"/>
-                                        <Button type="submit" className="w-full mt-4" variant="primary"
-                                                isDisabled={!formik.isValid || formik.isSubmitting}
-                                                isPending={formik.isSubmitting}>
-                                            {formik.isSubmitting ?
-                                                <Spinner size="sm" color="current"/> : "Create account"}
-                                        </Button>
-                                    </Form>
-                                )}
-                            </Formik>
+                            <RegistrationForm invitationEmail={email} emailRequired={invitation?.emailRequired === true}
+                                              onSubmit={register}>
+                                {(fields, submitButton) => <>
+                                    {fields}
+                                    <div className="mt-5 flex justify-end">{submitButton}</div>
+                                </>}
+                            </RegistrationForm>
                             :
                             <div role="status" aria-label="Validating invitation" className="flex justify-center">
                                 <Spinner/>
