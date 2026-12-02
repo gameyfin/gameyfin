@@ -19,11 +19,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.data.repository.findByIdOrNull
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.util.Optional
 import javax.imageio.ImageIO
 import kotlin.test.*
 
@@ -322,22 +322,22 @@ class ImageServiceTest {
     fun `getImage should return image when it exists`() {
         val image = Image(id = 1L, type = ImageType.COVER)
 
-        every { imageRepository.findByIdOrNull(1L) } returns image
+        every { imageRepository.findById(1L) } returns Optional.of(image)
 
         val result = imageService.getImage(1L)
 
         assertEquals(image, result)
-        verify(exactly = 1) { imageRepository.findByIdOrNull(1L) }
+        verify(exactly = 1) { imageRepository.findById(1L) }
     }
 
     @Test
     fun `getImage should return null when image does not exist`() {
-        every { imageRepository.findByIdOrNull(999L) } returns null
+        every { imageRepository.findById(999L) } returns Optional.empty()
 
         val result = imageService.getImage(999L)
 
         assertNull(result)
-        verify(exactly = 1) { imageRepository.findByIdOrNull(999L) }
+        verify(exactly = 1) { imageRepository.findById(999L) }
     }
 
     @Test

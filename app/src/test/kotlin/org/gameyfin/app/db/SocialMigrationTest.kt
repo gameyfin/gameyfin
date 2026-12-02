@@ -11,11 +11,38 @@ import org.junit.jupiter.api.Test
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.DriverManagerDataSource
+import java.sql.Types
 import java.util.UUID
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class SocialMigrationTest {
+    @Test
+    fun `play status can be inserted after the migration connection closes`() {
+        val source = DriverManagerDataSource("jdbc:h2:mem:${UUID.randomUUID()}", "sa", "")
+        source.connection.use { writer ->
+            val database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(JdbcConnection(source.connection))
+            Liquibase("db/changelog/db.changelog-master.yaml", ClassLoaderResourceAccessor(), database).use { liquibase ->
+                liquibase.update(Contexts(), LabelExpression())
+            }
+
+            val jdbc = JdbcTemplate(source)
+            jdbc.update("INSERT INTO GAME (ID, TITLE, CREATED_AT, UPDATED_AT) VALUES (1, 'Game', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+            jdbc.update("INSERT INTO USERS (ID, USERNAME, EMAIL, EMAIL_CONFIRMED, ENABLED) VALUES (2, 'member', 'member@example.com', TRUE, TRUE)")
+
+            writer.prepareStatement("INSERT INTO MEMBER_GAME_STATE (PLAY_STATUS, RATING, GAME_ID, MEMBER_ID) VALUES (?, ?, ?, ?)").use { insert ->
+                insert.setString(1, "PLAYING")
+                insert.setNull(2, Types.INTEGER)
+                insert.setLong(3, 1)
+                insert.setLong(4, 2)
+                insert.addBatch()
+                assertContentEquals(intArrayOf(1), insert.executeBatch())
+            }
+            assertEquals("PLAYING", jdbc.queryForObject("SELECT PLAY_STATUS FROM MEMBER_GAME_STATE WHERE GAME_ID = 1 AND MEMBER_ID = 2", String::class.java))
+        }
+    }
+
     @Test
     fun `homepage upgrade enables existing favourites once and preserves visibility`() {
         val source = DriverManagerDataSource("jdbc:h2:mem:${UUID.randomUUID()};DB_CLOSE_DELAY=-1", "sa", "")

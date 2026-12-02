@@ -22,9 +22,9 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.security.core.Authentication
 import java.time.Instant
+import java.util.Optional
 import kotlin.test.*
 
 class LibraryServiceTest {
@@ -91,7 +91,7 @@ class LibraryServiceTest {
 
     @Test
     fun `getAdminDtoById should return null when library does not exist`() {
-        every { libraryRepository.findByIdOrNull(1L) } returns null
+        every { libraryRepository.findById(1L) } returns Optional.empty()
 
         assertNull(libraryService.getAdminDtoById(1L))
     }
@@ -100,7 +100,7 @@ class LibraryServiceTest {
     fun `getAdminDtoById should map library to admin DTO`() {
         val library = createTestLibrary(1L, "Library 1")
         val dto = createAdminDto(1L, "Library 1")
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
         every { library.toAdminDto() } returns dto
 
         assertEquals(dto, libraryService.getAdminDtoById(1L))
@@ -110,17 +110,17 @@ class LibraryServiceTest {
     fun `getById should return library when it exists`() {
         val library = createTestLibrary(1L)
 
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
 
         val result = libraryService.getById(1L)
 
         assertEquals(library, result)
-        verify(exactly = 1) { libraryRepository.findByIdOrNull(1L) }
+        verify(exactly = 1) { libraryRepository.findById(1L) }
     }
 
     @Test
     fun `getById should throw exception when library not found`() {
-        every { libraryRepository.findByIdOrNull(999L) } returns null
+        every { libraryRepository.findById(999L) } returns Optional.empty()
 
         assertThrows(IllegalArgumentException::class.java) {
             libraryService.getById(999L)
@@ -200,7 +200,7 @@ class LibraryServiceTest {
         val library = createTestLibrary(name = "Old Name")
         val updateDto = LibraryUpdateDto(id = 1L, name = "New Name")
 
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
         every { libraryRepository.save(library) } returnsArgument 0
 
         libraryService.update(updateDto)
@@ -213,7 +213,7 @@ class LibraryServiceTest {
     fun `update should throw exception when library not found`() {
         val updateDto = LibraryUpdateDto(id = 999L, name = "New Name")
 
-        every { libraryRepository.findByIdOrNull(999L) } returns null
+        every { libraryRepository.findById(999L) } returns Optional.empty()
 
         assertThrows(IllegalArgumentException::class.java) {
             libraryService.update(updateDto)
@@ -236,7 +236,7 @@ class LibraryServiceTest {
             )
         )
 
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
         every { libraryRepository.findByPaths(any()) } returns emptyList()
         every { libraryRepository.save(library) } returns library
 
@@ -267,7 +267,7 @@ class LibraryServiceTest {
             directories = listOf(DirectoryMappingDto("/keep/path"))
         )
 
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
         every { libraryRepository.findByPaths(any()) } returns emptyList()
         every { libraryRepository.save(library) } returns library
 
@@ -285,7 +285,7 @@ class LibraryServiceTest {
             platforms = listOf(Platform.XBOX_SERIES_X_S, Platform.PC_MICROSOFT_WINDOWS)
         )
 
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
         every { libraryRepository.save(library) } returns library
 
         libraryService.update(updateDto)
@@ -323,7 +323,7 @@ class LibraryServiceTest {
         mockkStatic("org.gameyfin.app.core.security.SecurityUtilsKt")
         every { getCurrentAuth() } returns auth
         every { userService.getByUsername("testuser") } returns user
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
         every { libraryRepository.save(library) } returns library
         every { ignoredPathRepository.findByPath(any<String>()) } returns null
 
@@ -343,7 +343,7 @@ class LibraryServiceTest {
             directories = listOf(DirectoryMappingDto("/duplicate/path"))
         )
 
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
         every { libraryRepository.findByPaths(listOf("/duplicate/path")) } returns
                 listOf(Pair("/duplicate/path", otherLibrary))
 
@@ -362,7 +362,7 @@ class LibraryServiceTest {
             directories = listOf(DirectoryMappingDto("/existing/path", "/new/external"))
         )
 
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
         every { libraryRepository.findByPaths(listOf("/existing/path")) } returns
                 listOf(Pair("/existing/path", library))
         every { libraryRepository.save(library) } returns library
@@ -383,7 +383,7 @@ class LibraryServiceTest {
             directories = listOf(DirectoryMappingDto("/path1", "/new/external"))
         )
 
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
         every { libraryRepository.findByPaths(listOf("/path1")) } returns
                 listOf(Pair("/path1", library))
         every { libraryRepository.save(any<Library>()) } returnsArgument 0
@@ -401,7 +401,7 @@ class LibraryServiceTest {
         val updateDto = LibraryUpdateDto(id = 1L, name = "Updated")
         val beforeUpdate = Instant.now()
 
-        every { libraryRepository.findByIdOrNull(1L) } returns library
+        every { libraryRepository.findById(1L) } returns Optional.of(library)
         every { libraryRepository.save(library) } answers {
             library.updatedAt = Instant.now()
             library
@@ -421,8 +421,8 @@ class LibraryServiceTest {
         val updateDto2 = LibraryUpdateDto(id = 2L, name = "Updated 2")
         val beforeUpdate = Instant.now()
 
-        every { libraryRepository.findByIdOrNull(1L) } returns library1
-        every { libraryRepository.findByIdOrNull(2L) } returns library2
+        every { libraryRepository.findById(1L) } returns Optional.of(library1)
+        every { libraryRepository.findById(2L) } returns Optional.of(library2)
         every { libraryRepository.save(library1) } answers {
             library1.updatedAt = Instant.now()
             library1

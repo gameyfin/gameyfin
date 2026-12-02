@@ -10,8 +10,8 @@ import org.junit.jupiter.api.*
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.core.io.DefaultResourceLoader
 import org.springframework.jdbc.datasource.DriverManagerDataSource
-import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.DockerClientFactory
+import org.testcontainers.postgresql.PostgreSQLContainer
 import java.math.BigDecimal
 import java.nio.file.Files
 import java.nio.file.Path
@@ -48,7 +48,7 @@ class DatabaseBackupIntegrationTest {
         private const val UNICODE_TEXT = "Ünïcødé 🎮\nwith 'quotes' and \"double quotes\""
     }
 
-    private val postgres = PostgreSQLContainer<Nothing>("postgres:alpine")
+    private val postgres = PostgreSQLContainer("postgres:alpine")
 
     @TempDir
     lateinit var tempDir: Path

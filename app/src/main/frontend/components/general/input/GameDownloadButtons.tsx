@@ -36,7 +36,7 @@ export default function GameDownloadButtons({gameId, metadata, leadingAction, co
     const capable = providers.filter(provider => provider.supportsFileSelection);
     const canBrowse = metadata.directory && capable.length > 0;
 
-    return <div className="flex w-full min-w-0 items-stretch gap-2 sm:w-auto">
+    return <div className="flex min-w-0 items-stretch justify-end gap-2">
         {leadingAction}
         {canBrowse && <Tooltip>
             <Button isIconOnly aria-label="Browse contents" className="size-12 shrink-0" onPress={browse.open}>
@@ -45,7 +45,7 @@ export default function GameDownloadButtons({gameId, metadata, leadingAction, co
             <Tooltip.Content>Browse contents</Tooltip.Content>
         </Tooltip>}
         {providers.length > 0 &&
-            <ComboButton className="h-12 min-w-0 grow sm:grow-0" icon={<DownloadSimpleIcon size={24}/>}
+            <ComboButton className="h-12 min-w-0" icon={<DownloadSimpleIcon size={24}/>}
                          description={humanFileSize(metadata.fileSize)} options={options}
                          preferredOptionKey="preferred-download-method" compact={compact}
                          actionLabel={compact ? "Download" : undefined}/>}

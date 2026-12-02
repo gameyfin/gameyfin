@@ -109,6 +109,19 @@ test("empty media lists clear media and an unchanged form only submits its ID", 
     });
 });
 
+test("series changes replace or clear the saved list", async () => {
+    const initial = media.metadataInitialValues({...game(), series: ["Original"]});
+    assert.deepEqual(initial.series, ["Original"]);
+    assert.deepEqual(media.metadataInitialValues(game()).series, []);
+
+    for (const series of [["Replacement"], []]) {
+        const values = {...initial, series};
+        await media.saveMetadata(media.metadataUpdate(initial, values), values);
+    }
+
+    assert.deepEqual(endpointCalls, [{id: 1, series: ["Replacement"]}, {id: 1, series: []}]);
+});
+
 test("gallery defaults to screenshots first and preserves a saved mixed order on reopening", () => {
     const initial = media.metadataInitialValues(game());
     const imageKeys = initial.mediaImages.map(image => image.key);

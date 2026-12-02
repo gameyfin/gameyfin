@@ -30,7 +30,6 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.pf4j.PluginWrapper
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContext
 import org.springframework.security.core.context.SecurityContextHolder
@@ -40,6 +39,7 @@ import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.*
 import kotlin.test.*
 
 class GameServiceTest {
@@ -211,7 +211,7 @@ class GameServiceTest {
 
     @Test
     fun `getDtoById should return null for unknown game`() {
-        every { gameRepository.findByIdOrNull(99L) } returns null
+        every { gameRepository.findById(99L) } returns Optional.empty()
 
         assertNull(gameService.getDtoById(99L))
     }
@@ -278,7 +278,7 @@ class GameServiceTest {
         }
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -310,7 +310,7 @@ class GameServiceTest {
     @Test
     fun `edit should throw exception when game not found`() {
         val gameId = 999L
-        every { gameRepository.findByIdOrNull(gameId) } returns null
+        every { gameRepository.findById(gameId) } returns Optional.empty()
 
         val updateDto = GameUpdateDto(
             id = gameId,
@@ -346,7 +346,7 @@ class GameServiceTest {
         val newPlatforms = setOf(Platform.PLAYSTATION_5, Platform.XBOX_SERIES_X_S)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -385,7 +385,7 @@ class GameServiceTest {
         val newReleaseDate = LocalDate.of(2024, 6, 15)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -426,7 +426,7 @@ class GameServiceTest {
         val newCoverImage = mockk<Image>(relaxed = true)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { imageService.createOrGet(any()) } returns newCoverImage
         every { imageService.downloadIfNew(newCoverImage) } just Runs
@@ -471,7 +471,7 @@ class GameServiceTest {
         val company2 = Company(id = 2L, name = "Dev2", type = CompanyType.DEVELOPER)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { companyService.createOrGet(match { it.name == "Dev1" }) } returns company1
         every { companyService.createOrGet(match { it.name == "Dev2" }) } returns company2
@@ -514,7 +514,7 @@ class GameServiceTest {
         val company2 = Company(id = 2L, name = "Pub2", type = CompanyType.PUBLISHER)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { companyService.createOrGet(match { it.name == "Pub1" }) } returns company1
         every { companyService.createOrGet(match { it.name == "Pub2" }) } returns company2
@@ -554,7 +554,7 @@ class GameServiceTest {
         }
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -597,18 +597,18 @@ class GameServiceTest {
     fun `getById should return game when found`() {
         val gameId = 1L
         val game = createTestGame(gameId)
-        every { gameRepository.findByIdOrNull(gameId) } returns game
+        every { gameRepository.findById(gameId) } returns Optional.of(game)
 
         val result = gameService.getById(gameId)
 
         assertEquals(game, result)
-        verify(exactly = 1) { gameRepository.findByIdOrNull(gameId) }
+        verify(exactly = 1) { gameRepository.findById(gameId) }
     }
 
     @Test
     fun `getById should throw exception when game not found`() {
         val gameId = 999L
-        every { gameRepository.findByIdOrNull(gameId) } returns null
+        every { gameRepository.findById(gameId) } returns Optional.empty()
 
         assertThrows(IllegalArgumentException::class.java) {
             gameService.getById(gameId)
@@ -672,7 +672,7 @@ class GameServiceTest {
 
         every { pluginManager.getExtensions(GameMetadataProvider::class.java) } returns listOf(provider)
         every { pluginService.getPluginManagementEntry(provider.javaClass) } returns pluginEntry
-        every { gameRepository.findByIdOrNull(replaceGameId) } returns existingGame
+        every { gameRepository.findById(replaceGameId) } returns Optional.of(existingGame)
         every { imageService.createOrGet(any()) } returns mockk(relaxed = true)
         every { filesystemService.calculateFileSize(any(), any()) } returns 1000L
 
@@ -686,7 +686,7 @@ class GameServiceTest {
     @Test
     fun `update should return null when game not found`() {
         val game = createTestGame(999L)
-        every { gameRepository.findByIdOrNull(999L) } returns null
+        every { gameRepository.findById(999L) } returns Optional.empty()
 
         assertThrows(IllegalArgumentException::class.java) {
             gameService.updateMetadata(game)
@@ -701,7 +701,7 @@ class GameServiceTest {
         val game = createTestGame(1L)
         game.metadata.originalIds = mapOf(pluginEntry to "123")
 
-        every { gameRepository.findByIdOrNull(1L) } returns game
+        every { gameRepository.findById(1L) } returns Optional.of(game)
         every { pluginManager.getExtensions("test-plugin") } returns emptyList<Any>()
 
         assertNull(gameService.updateMetadata(game))
@@ -719,7 +719,7 @@ class GameServiceTest {
             every { fetchById("123") } throws RuntimeException("Failed to fetch")
         }
 
-        every { gameRepository.findByIdOrNull(1L) } returns game
+        every { gameRepository.findById(1L) } returns Optional.of(game)
         every { pluginManager.getExtensions("test-plugin") } returns listOf(provider)
         every { pluginManager.getExtensions(GameMetadataProvider::class.java) } returns listOf(provider)
         every { pluginService.getPluginManagementEntry(provider.javaClass) } returns pluginEntry
@@ -752,7 +752,7 @@ class GameServiceTest {
         )
         val provider = spyk(TestProvider(metadata))
 
-        every { gameRepository.findByIdOrNull(1L) } returns game
+        every { gameRepository.findById(1L) } returns Optional.of(game)
         every { pluginManager.getExtensions("test-plugin") } returns listOf(provider)
         every { pluginManager.getExtensions(GameMetadataProvider::class.java) } returns listOf(provider)
         every { pluginService.getPluginManagementEntry(provider.javaClass) } returns pluginEntry
@@ -783,7 +783,7 @@ class GameServiceTest {
         )
         val provider = spyk(TestProvider(metadata))
 
-        every { gameRepository.findByIdOrNull(1L) } returns game
+        every { gameRepository.findById(1L) } returns Optional.of(game)
         every { pluginManager.getExtensions("test-plugin") } returns listOf(provider)
         every { pluginManager.getExtensions(GameMetadataProvider::class.java) } returns listOf(provider)
         every { pluginService.getPluginManagementEntry(provider.javaClass) } returns pluginEntry
@@ -817,7 +817,7 @@ class GameServiceTest {
         )
         val provider = spyk(TestProvider(metadata))
 
-        every { gameRepository.findByIdOrNull(1L) } returns game
+        every { gameRepository.findById(1L) } returns Optional.of(game)
         every { pluginManager.getExtensions("test-plugin") } returns listOf(provider)
         every { pluginManager.getExtensions(GameMetadataProvider::class.java) } returns listOf(provider)
         every { pluginService.getPluginManagementEntry(provider.javaClass) } returns pluginEntry
@@ -856,7 +856,7 @@ class GameServiceTest {
         )
         val provider = spyk(TestProvider(metadata))
 
-        every { gameRepository.findByIdOrNull(1L) } returns game
+        every { gameRepository.findById(1L) } returns Optional.of(game)
         every { pluginManager.getExtensions("test-plugin") } returns listOf(provider)
         every { pluginManager.getExtensions(GameMetadataProvider::class.java) } returns listOf(provider)
         every { pluginService.getPluginManagementEntry(provider.javaClass) } returns pluginEntry
@@ -1446,7 +1446,7 @@ class GameServiceTest {
 
         every { pluginManager.getExtensions(GameMetadataProvider::class.java) } returns listOf(provider)
         every { pluginService.getPluginManagementEntry(provider.javaClass) } returns pluginEntry
-        every { gameRepository.findByIdOrNull(replaceGameId) } returns existingGame
+        every { gameRepository.findById(replaceGameId) } returns Optional.of(existingGame)
         every { imageService.createOrGet(any()) } returns mockk(relaxed = true)
         every { filesystemService.calculateFileSize(any(), any()) } returns 1000L
 
@@ -1536,7 +1536,7 @@ class GameServiceTest {
         }
 
         every { authentication.principal } returns oidcUser
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.findByOidcProviderId("oidc-sub") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -1571,7 +1571,7 @@ class GameServiceTest {
         val existingGame = createTestGame(gameId)
 
         every { authentication.principal } returns "unknownPrincipal"
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
 
         val updateDto = GameUpdateDto(
             id = gameId,
@@ -1612,7 +1612,7 @@ class GameServiceTest {
         val newHeaderImage = mockk<Image>(relaxed = true)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { imageService.createOrGet(any()) } returns newHeaderImage
         every { imageService.downloadIfNew(newHeaderImage) } just Runs
@@ -1659,7 +1659,7 @@ class GameServiceTest {
         }
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -1696,7 +1696,7 @@ class GameServiceTest {
         }
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -1734,7 +1734,7 @@ class GameServiceTest {
         val newGenres = listOf(Genre.ACTION, Genre.ADVENTURE)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -1772,7 +1772,7 @@ class GameServiceTest {
         val newThemes = listOf(Theme.FANTASY, Theme.SCIENCE_FICTION)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -1810,7 +1810,7 @@ class GameServiceTest {
         val newKeywords = listOf("keyword1", "keyword2")
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -1848,7 +1848,7 @@ class GameServiceTest {
         val newFeatures = listOf(GameFeature.SINGLEPLAYER, GameFeature.MULTIPLAYER)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -1886,7 +1886,7 @@ class GameServiceTest {
         val newPerspectives = listOf(PlayerPerspective.FIRST_PERSON, PlayerPerspective.THIRD_PERSON)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -1951,7 +1951,7 @@ class GameServiceTest {
         val newHeaderImage = mockk<Image>(relaxed = true)
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { imageService.createOrGet(match { it.type == ImageType.COVER }) } returns newCoverImage
         every { imageService.createOrGet(match { it.type == ImageType.HEADER }) } returns newHeaderImage
@@ -2015,7 +2015,7 @@ class GameServiceTest {
         }
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -2056,7 +2056,7 @@ class GameServiceTest {
         }
 
         every { authentication.principal } returns userDetails
-        every { gameRepository.findByIdOrNull(gameId) } returns existingGame
+        every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
@@ -2201,7 +2201,9 @@ class GameServiceTest {
         every { pluginManager.getExtensions(GameMetadataProvider::class.java) } returns listOf(provider)
         every { pluginService.getPluginManagementEntry(provider.javaClass) } returns plugin
         val prepared = gameService.prepareMetadata(
-            mapOf(provider.javaClass.name to ExternalProviderIdDto("test-plugin", "preview")), Path.of("/games/original.iso"), library
+            mapOf(provider.javaClass.name to ExternalProviderIdDto("test-plugin", "preview")),
+            Path.of("/games/original.iso"),
+            library
         )
         assertEquals("Full description", prepared.draft.summary)
         assertEquals(listOf(Genre.ACTION), prepared.draft.genres)
@@ -2228,13 +2230,15 @@ class GameServiceTest {
         assertEquals("Full description", published.summary)
         verify(exactly = 1) { provider.fetchById("preview") }
 
-        every { gameRepository.findById(42L) } returns java.util.Optional.of(published)
+        every { gameRepository.findById(42L) } returns Optional.of(published)
         every { authentication.principal } returns mockk<UserDetails> { every { username } returns "testuser" }
         every { userService.getByUsernameNonNull("testuser") } returns mockUser
-        gameService.edit(prepared.draft.uploadDraft().copy(
-            id = 42L, title = "User title", summary = null, genres = null, developers = null, publishers = null,
-            cover = null, images = null, header = null, videoUrls = null, mediaOrder = null
-        ))
+        gameService.edit(
+            prepared.draft.uploadDraft().copy(
+                id = 42L, title = "User title", summary = null, genres = null, developers = null, publishers = null,
+                cover = null, images = null, header = null, videoUrls = null, mediaOrder = null
+            )
+        )
         assertEquals("User title", published.title)
         assertIs<GameFieldUserSource>(published.metadata.fields.getValue("title").source)
         assertIs<GameFieldPluginSource>(published.metadata.fields.getValue("summary").source)

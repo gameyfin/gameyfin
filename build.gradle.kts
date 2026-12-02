@@ -6,7 +6,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import java.nio.file.Files
 
 group = "org.gameyfin"
-version = "2.8.0"
+version = "2.8.1-preview"
 
 allprojects {
     dependencyLocking {
@@ -23,7 +23,9 @@ allprojects {
 }
 
 plugins {
-    kotlin("jvm")
+    alias(libs.plugins.kotlin.jvm)
+    // Register the kapt version before the app applies it from the Kotlin plugin classpath.
+    alias(libs.plugins.kotlin.kapt) apply false
 }
 
 tasks.named<Jar>("jar") {

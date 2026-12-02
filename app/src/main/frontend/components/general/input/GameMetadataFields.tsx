@@ -86,6 +86,12 @@ export default function GameMetadataFields({initialValues, propertyEnumValues, s
                         </Accordion.Heading>
                         <Accordion.Panel>
                             <Accordion.Body className="overflow-y-auto">
+                                <MetadataField name="series">
+                                    <ArrayInput key="series"
+                                                name="series"
+                                                label="Series / Franchises"
+                                                labelSuffix={sourceIcon("series")}/>
+                                </MetadataField>
                                 <MetadataField name="developers">
                                     <ArrayInput key="developers"
                                                 name="developers"
@@ -130,10 +136,6 @@ export default function GameMetadataFields({initialValues, propertyEnumValues, s
                                         name="perspectives"
                                         label="Perspectives"
                                         labelSuffix={sourceIcon("perspectives")}/>
-                                </MetadataField>
-                                <MetadataField name="series">
-                                    <ArrayInput key="series" name="series" label="Series"
-                                                labelSuffix={sourceIcon("series")}/>
                                 </MetadataField>
                                 <MetadataField name="keywords">
                                     <ArrayInput key="keywords"

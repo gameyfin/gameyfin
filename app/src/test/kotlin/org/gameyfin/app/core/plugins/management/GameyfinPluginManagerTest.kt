@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.pf4j.*
 import org.springframework.beans.factory.ObjectProvider
-import org.springframework.data.repository.findByIdOrNull
 import java.nio.file.Path
+import java.util.Optional
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
 import java.util.jar.Manifest
@@ -48,7 +48,7 @@ class GameyfinPluginManagerTest {
 
         // Set up default mocks
         every { pluginConfigRepository.findAllByPluginId(any()) } returns emptyList()
-        every { pluginManagementRepository.findByIdOrNull(any()) } returns null
+        every { pluginManagementRepository.findById(any()) } returns Optional.empty()
         every { pluginManagementRepository.save(any()) } returnsArgument 0
         every { pluginManagementRepository.findMaxPriority() } returns null
         every { dbPluginStatusProvider.isPluginDisabled(any()) } returns false
@@ -167,7 +167,7 @@ class GameyfinPluginManagerTest {
 
         every { pluginWrapper.pluginId } returns "test-plugin"
         every { pluginWrapper.plugin } returns configurablePlugin
-        every { pluginManagementRepository.findByIdOrNull("test-plugin") } returns untrustedEntry
+        every { pluginManagementRepository.findById("test-plugin") } returns Optional.of(untrustedEntry)
         every { pluginConfigRepository.findAllByPluginId("test-plugin") } returns listOf(
             PluginConfigEntry(PluginConfigEntryKey("test-plugin", "secret"), "value")
         )
@@ -409,7 +409,7 @@ class GameyfinPluginManagerTest {
         )
 
         val entry = PluginManagementEntry("test-plugin", enabled = true, priority = 10)
-        every { pluginManagementRepository.findByIdOrNull("test-plugin") } returns entry
+        every { pluginManagementRepository.findById("test-plugin") } returns Optional.of(entry)
 
         val result = pluginManager.getManagementEntry("test-plugin")
 
@@ -429,7 +429,7 @@ class GameyfinPluginManagerTest {
             notificationService
         )
 
-        every { pluginManagementRepository.findByIdOrNull("non-existent-plugin") } returns null
+        every { pluginManagementRepository.findById("non-existent-plugin") } returns Optional.empty()
 
         val exception = assertFailsWith<IllegalArgumentException> {
             pluginManager.getManagementEntry("non-existent-plugin")
@@ -571,7 +571,7 @@ class GameyfinPluginManagerTest {
         val pluginWrapper = mockk<PluginWrapper>()
         every { pluginWrapper.pluginId } returns "untrusted-plugin"
         every { pluginWrapper.pluginState } returns PluginState.RESOLVED
-        every { pluginManagementRepository.findByIdOrNull("untrusted-plugin") } returns entry
+        every { pluginManagementRepository.findById("untrusted-plugin") } returns Optional.of(entry)
         every { pluginManager.getPlugin("untrusted-plugin") } returns pluginWrapper
         every { pluginWrapper.pluginClassLoader } returns mockk<ClassLoader>()
 
@@ -599,7 +599,7 @@ class GameyfinPluginManagerTest {
 
         every { pluginWrapper.pluginId } returns "unknown-plugin"
         every { pluginWrapper.pluginState } returns PluginState.RESOLVED
-        every { pluginManagementRepository.findByIdOrNull("unknown-plugin") } returns null
+        every { pluginManagementRepository.findById("unknown-plugin") } returns Optional.empty()
         every { pluginManager.getPlugin("unknown-plugin") } returns pluginWrapper
 
         val result = pluginManager.startPlugin("unknown-plugin")
@@ -607,7 +607,7 @@ class GameyfinPluginManagerTest {
         // Should return RESOLVED since default trust level is UNKNOWN
         assertEquals(PluginState.RESOLVED, result)
         // Should have checked the database for trust level
-        verify { pluginManagementRepository.findByIdOrNull("unknown-plugin") }
+        verify { pluginManagementRepository.findById("unknown-plugin") }
     }
 
     @Test
@@ -701,7 +701,7 @@ class GameyfinPluginManagerTest {
         every { pluginWrapper.plugin } returns plugin
 
         // Plugin is not yet in the database (new plugin)
-        every { pluginManagementRepository.findByIdOrNull("my-bundled-plugin") } returns null
+        every { pluginManagementRepository.findById("my-bundled-plugin") } returns Optional.empty()
         every { pluginManagementRepository.findMaxPriority() } returns 5
         every { pluginManager.startPlugin("my-bundled-plugin") } returns PluginState.STARTED
 
@@ -798,7 +798,7 @@ class GameyfinPluginManagerTest {
 
         every { pluginWrapper.pluginId } returns "unsigned-plugin"
         every { pluginWrapper.plugin } returns plugin
-        every { pluginManagementRepository.findByIdOrNull("unsigned-plugin") } returns null
+        every { pluginManagementRepository.findById("unsigned-plugin") } returns Optional.empty()
         every { pluginManagementRepository.findMaxPriority() } returns 0
         every { pluginManager.superLoadPluginFromPath(any()) } returns pluginWrapper
 
@@ -842,7 +842,7 @@ class GameyfinPluginManagerTest {
             pluginUrl = null, pluginName = "Readable plugin name", pluginShortDescription = null, author = "Author"
         )
         every { pluginWrapper.plugin } returns plugin
-        every { pluginManagementRepository.findByIdOrNull("re-verified-plugin") } returns existingEntry
+        every { pluginManagementRepository.findById("re-verified-plugin") } returns Optional.of(existingEntry)
         every { pluginManager.superLoadPluginFromPath(any()) } returns pluginWrapper
 
         val jarPath = createUnsignedJar("re-verified-plugin.jar", mapOf("com/example/MyClass.class" to "dummy"))

@@ -7,9 +7,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.boot.logging.LogLevel
-import org.springframework.data.repository.findByIdOrNull
 import tools.jackson.databind.ObjectMapper
 import java.io.Serializable
+import java.util.Optional
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -33,7 +33,7 @@ class ConfigServiceTest {
     fun `SSO events describe only actual saved changes including reset`() {
         val key = ConfigProperties.SSO.OIDC.Enabled.key
         var entry: ConfigEntry? = null
-        every { configRepository.findByIdOrNull(key) } answers { entry }
+        every { configRepository.findById(key) } answers { Optional.ofNullable(entry) }
         every { configRepository.save(any()) } answers { firstArg<ConfigEntry>().also { entry = it } }
         every { configRepository.deleteById(key) } answers { entry = null }
         configService.set(key, false)
@@ -51,7 +51,7 @@ class ConfigServiceTest {
     @Test
     fun `failed SSO save does not publish change`() {
         val key = ConfigProperties.SSO.OIDC.Enabled.key
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
         every { configRepository.save(any()) } throws IllegalStateException("Write failed")
         assertThrows<IllegalStateException> { configService.set(key, true) }
         verify(exactly = 0) { publisher.publishEvent(any<SsoConfigurationChanged>()) }
@@ -65,7 +65,7 @@ class ConfigServiceTest {
         val value = "./logs"
         val configEntry = ConfigEntry(key, objectMapper.writeValueAsString(value))
 
-        every { configRepository.findByIdOrNull(key) } returns configEntry
+        every { configRepository.findById(key) } returns Optional.of(configEntry)
 
         val result = configService.get(ConfigProperties.Logs.Folder)
 
@@ -76,7 +76,7 @@ class ConfigServiceTest {
     fun `get returns default String value when not in database`() {
         val key = "logs.folder"
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
 
         val result = configService.get(ConfigProperties.Logs.Folder)
 
@@ -89,7 +89,7 @@ class ConfigServiceTest {
         val value = "/var/logs"
         val slot = slot<ConfigEntry>()
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
         every { configRepository.save(capture(slot)) } returns mockk()
 
         configService.set(ConfigProperties.Logs.Folder, value)
@@ -107,7 +107,7 @@ class ConfigServiceTest {
         val value = true
         val configEntry = ConfigEntry(key, objectMapper.writeValueAsString(value))
 
-        every { configRepository.findByIdOrNull(key) } returns configEntry
+        every { configRepository.findById(key) } returns Optional.of(configEntry)
 
         val result = configService.get(ConfigProperties.Security.AllowPublicAccess)
 
@@ -120,7 +120,7 @@ class ConfigServiceTest {
         val value = true
         val slot = slot<ConfigEntry>()
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
         every { configRepository.save(capture(slot)) } returns mockk()
 
         configService.set(ConfigProperties.Security.AllowPublicAccess, value)
@@ -138,7 +138,7 @@ class ConfigServiceTest {
         val value = 30
         val configEntry = ConfigEntry(key, objectMapper.writeValueAsString(value))
 
-        every { configRepository.findByIdOrNull(key) } returns configEntry
+        every { configRepository.findById(key) } returns Optional.of(configEntry)
 
         val result = configService.get(ConfigProperties.Logs.MaxHistoryDays)
 
@@ -151,7 +151,7 @@ class ConfigServiceTest {
         val value = 60
         val slot = slot<ConfigEntry>()
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
         every { configRepository.save(capture(slot)) } returns mockk()
 
         configService.set(ConfigProperties.Logs.MaxHistoryDays, value)
@@ -169,7 +169,7 @@ class ConfigServiceTest {
         val value = LogLevel.INFO
         val configEntry = ConfigEntry(key, objectMapper.writeValueAsString(value))
 
-        every { configRepository.findByIdOrNull(key) } returns configEntry
+        every { configRepository.findById(key) } returns Optional.of(configEntry)
 
         val result = configService.get(ConfigProperties.Logs.Level.Gameyfin)
 
@@ -182,7 +182,7 @@ class ConfigServiceTest {
         val value = LogLevel.DEBUG
         val slot = slot<ConfigEntry>()
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
         every { configRepository.save(capture(slot)) } returns mockk()
 
         configService.set(ConfigProperties.Logs.Level.Gameyfin, value)
@@ -196,7 +196,7 @@ class ConfigServiceTest {
     fun `get returns default Enum value when not in database`() {
         val key = "logs.level.gameyfin"
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
 
         val result = configService.get(ConfigProperties.Logs.Level.Gameyfin)
 
@@ -211,7 +211,7 @@ class ConfigServiceTest {
         val value = arrayOf("openid", "profile", "email")
         val configEntry = ConfigEntry(key, objectMapper.writeValueAsString(value))
 
-        every { configRepository.findByIdOrNull(key) } returns configEntry
+        every { configRepository.findById(key) } returns Optional.of(configEntry)
 
         val result = configService.get(ConfigProperties.SSO.OIDC.OAuthScopes)
 
@@ -226,7 +226,7 @@ class ConfigServiceTest {
         val value = arrayOf("openid", "profile")
         val slot = slot<ConfigEntry>()
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
         every { configRepository.save(capture(slot)) } returns mockk()
 
         configService.set(ConfigProperties.SSO.OIDC.OAuthScopes, value)
@@ -242,7 +242,7 @@ class ConfigServiceTest {
         val value = arrayOf<String>()
         val configEntry = ConfigEntry(key, objectMapper.writeValueAsString(value))
 
-        every { configRepository.findByIdOrNull(key) } returns configEntry
+        every { configRepository.findById(key) } returns Optional.of(configEntry)
 
         val result = configService.get(ConfigProperties.SSO.OIDC.OAuthScopes)
 
@@ -260,7 +260,7 @@ class ConfigServiceTest {
         val existingEntry = ConfigEntry(key, objectMapper.writeValueAsString(oldValue))
         val slot = slot<ConfigEntry>()
 
-        every { configRepository.findByIdOrNull(key) } returns existingEntry
+        every { configRepository.findById(key) } returns Optional.of(existingEntry)
         every { configRepository.save(capture(slot)) } returns mockk()
 
         configService.set(ConfigProperties.Logs.Folder, newValue)
@@ -300,7 +300,7 @@ class ConfigServiceTest {
         val value = "./logs"
         val configEntry = ConfigEntry(key, objectMapper.writeValueAsString(value))
 
-        every { configRepository.findByIdOrNull(key) } returns configEntry
+        every { configRepository.findById(key) } returns Optional.of(configEntry)
 
         val result = configService.get(key)
 
@@ -322,7 +322,7 @@ class ConfigServiceTest {
     fun `get returns null when value is not set and no default exists`() {
         val key = "messages.providers.email.host"
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
 
         val result = configService.get(ConfigProperties.Messages.Providers.Email.Host)
 
@@ -337,7 +337,7 @@ class ConfigServiceTest {
         val invalidJson = "not-a-number"
         val configEntry = ConfigEntry(key, invalidJson)
 
-        every { configRepository.findByIdOrNull(key) } returns configEntry
+        every { configRepository.findById(key) } returns Optional.of(configEntry)
 
         assertThrows<IllegalArgumentException> {
             configService.get(ConfigProperties.Logs.MaxHistoryDays)
@@ -349,7 +349,7 @@ class ConfigServiceTest {
     @Test
     fun `getAll returns all config properties`() {
         // Mock all possible config entries
-        every { configRepository.findByIdOrNull(any()) } returns null
+        every { configRepository.findById(any()) } returns Optional.empty()
 
         val result = configService.getAll()
 
@@ -370,8 +370,8 @@ class ConfigServiceTest {
         val value = "/custom/logs"
         val configEntry = ConfigEntry(key, objectMapper.writeValueAsString(value))
 
-        every { configRepository.findByIdOrNull(key) } returns configEntry
-        every { configRepository.findByIdOrNull(not(key)) } returns null
+        every { configRepository.findById(key) } returns Optional.of(configEntry)
+        every { configRepository.findById(not(key)) } returns Optional.empty()
 
         val result = configService.getAll()
 
@@ -388,7 +388,7 @@ class ConfigServiceTest {
         val value = "/var/logs"
         val slot = slot<ConfigEntry>()
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
         every { configRepository.save(capture(slot)) } returns mockk()
 
         configService.set(ConfigProperties.Logs.Folder, value)
@@ -452,7 +452,7 @@ class ConfigServiceTest {
         val value = "p@ssw0rd!#$%^&*()"
         val slot = slot<ConfigEntry>()
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
         every { configRepository.save(capture(slot)) } returns mockk()
 
         configService.set(ConfigProperties.Messages.Providers.Email.Password, value)
@@ -470,7 +470,7 @@ class ConfigServiceTest {
         val value = ""
         val slot = slot<ConfigEntry>()
 
-        every { configRepository.findByIdOrNull(key) } returns null
+        every { configRepository.findById(key) } returns Optional.empty()
         every { configRepository.save(capture(slot)) } returns mockk()
 
         configService.set(ConfigProperties.Messages.Providers.Email.Host, value)

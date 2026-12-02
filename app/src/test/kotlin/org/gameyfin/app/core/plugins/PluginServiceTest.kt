@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.pf4j.*
-import org.springframework.data.repository.findByIdOrNull
 import reactor.test.StepVerifier
+import java.util.Optional
 import kotlin.test.*
 
 class PluginServiceTest {
@@ -40,7 +40,7 @@ class PluginServiceTest {
         // Default stubs
         every { pluginManager.plugins } returns emptyList()
         every { pluginConfigRepository.findAllByPluginId(any()) } returns emptyList()
-        every { pluginManagementRepository.findByIdOrNull(any()) } returns null
+        every { pluginManagementRepository.findById(any()) } returns Optional.empty()
         every { updateManager.findPluginInfo(any(), any()) } returns null
 
         service = PluginService(pluginManager, pluginManagementRepository, pluginConfigRepository, updateManager)
@@ -154,7 +154,7 @@ class PluginServiceTest {
         val entry = PluginManagementEntry("owner-plugin", enabled = true)
 
         every { pluginManager.whichPlugin(GameMetadataProviderStub::class.java) } returns wrapper
-        every { pluginManagementRepository.findByIdOrNull("owner-plugin") } returns entry
+        every { pluginManagementRepository.findById("owner-plugin") } returns Optional.of(entry)
 
         val result = service.getPluginManagementEntry(GameMetadataProviderStub::class.java)
 
@@ -165,7 +165,7 @@ class PluginServiceTest {
     fun `getPluginManagementEntry should throw when no management entry exists`() {
         val wrapper = mockPluginWrapper("missing-plugin")
         every { pluginManager.whichPlugin(GameMetadataProviderStub::class.java) } returns wrapper
-        every { pluginManagementRepository.findByIdOrNull("missing-plugin") } returns null
+        every { pluginManagementRepository.findById("missing-plugin") } returns Optional.empty()
 
         assertFailsWith<IllegalArgumentException> {
             service.getPluginManagementEntry(GameMetadataProviderStub::class.java)
@@ -183,7 +183,7 @@ class PluginServiceTest {
 
         every { pluginManager.plugins } returns listOf(wrapper)
         every { pluginManager.getExtensionTypes("started-plugin") } returns listOf("GameMetadataProviderStub")
-        every { pluginManagementRepository.findByIdOrNull("started-plugin") } returns entry
+        every { pluginManagementRepository.findById("started-plugin") } returns Optional.of(entry)
 
         val result = service.getPluginManagementEntries(GameMetadataProviderStub::class.java)
 
@@ -198,7 +198,7 @@ class PluginServiceTest {
 
         every { pluginManager.plugins } returns listOf(stoppedWrapper)
         every { pluginManager.getExtensionTypes("stopped-plugin") } returns listOf("GameMetadataProviderStub")
-        every { pluginManagementRepository.findByIdOrNull("stopped-plugin") } returns entry
+        every { pluginManagementRepository.findById("stopped-plugin") } returns Optional.of(entry)
 
         val result = service.getPluginManagementEntries(GameMetadataProviderStub::class.java, enabledOnly = false)
 
@@ -212,7 +212,7 @@ class PluginServiceTest {
 
         every { pluginManager.plugins } returns listOf(wrapper)
         every { pluginManager.getExtensionTypes("no-entry-plugin") } returns listOf("GameMetadataProviderStub")
-        every { pluginManagementRepository.findByIdOrNull("no-entry-plugin") } returns null
+        every { pluginManagementRepository.findById("no-entry-plugin") } returns Optional.empty()
 
         assertFailsWith<IllegalArgumentException> {
             service.getPluginManagementEntries(GameMetadataProviderStub::class.java)

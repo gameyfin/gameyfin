@@ -2,25 +2,97 @@
 # https://docs.gradle.org/current/userguide/platforms.html#sub::toml-dependencies-format
 
 [versions]
-com-h2database-h2 = "2.5.252"
-dev-hilla-hilla-react = "2.5.8"
-dev-hilla-hilla-spring-boot-starter = "2.5.8"
-org-parttio-line-awesome = "2.1.0"
-org-springframework-boot-spring-boot-devtools = "4.1.2"
-org-springframework-boot-spring-boot-starter-data-jpa = "4.1.2"
-org-springframework-boot-spring-boot-starter-oauth2-resource-server = "4.1.2"
-org-springframework-boot-spring-boot-starter-security = "4.1.2"
-org-springframework-boot-spring-boot-starter-test = "4.1.2"
-org-springframework-boot-spring-boot-starter-validation = "4.1.2"
+# Dependency versions
+kotlin = "2.4.21"
+ksp = "2.3.14"
+vaadin = "25.3.7"
+spring-boot = "4.2.0"
+spring-cloud = "2026.0.0"
+spring-dependency-management = "1.1.7"
+h2database = "2.5.252"
+postgresql = "42.7.15"
+springdoc = "3.2.0"
+jakarta-validation = "3.1.1"
+kotlin-logging = "8.0.7"
+commons-io = "2.22.0"
+guava = "33.8.0-jre"
+mjml4j = "1.2.2"
+tika = "4.2.0"
+fuzzywuzzy = "1.4.0"
+blurhash = "0.3.0"
+caffeine = "3.3.1"
+# Plugin system dependencies versions
+pf4j = "3.16.1"
+pf4j-update = "2.3.0"
+# Test framework versions
+mockk = "1.14.13"
+testcontainers = "2.0.5"
+# Plugin dependencies versions
+jackson = "3.3.0"
+maven-publish = "0.37.0"
+# CI plugins
+sonar = "7.6.0.18749"
 
 [libraries]
-com-h2database-h2 = { module = "com.h2database:h2", version.ref = "com-h2database-h2" }
-dev-hilla-hilla-react = { module = "dev.hilla:hilla-react", version.ref = "dev-hilla-hilla-react" }
-dev-hilla-hilla-spring-boot-starter = { module = "dev.hilla:hilla-spring-boot-starter", version.ref = "dev-hilla-hilla-spring-boot-starter" }
-org-parttio-line-awesome = { module = "org.parttio:line-awesome", version.ref = "org-parttio-line-awesome" }
-org-springframework-boot-spring-boot-devtools = { module = "org.springframework.boot:spring-boot-devtools", version.ref = "org-springframework-boot-spring-boot-devtools" }
-org-springframework-boot-spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa", version.ref = "org-springframework-boot-spring-boot-starter-data-jpa" }
-org-springframework-boot-spring-boot-starter-oauth2-resource-server = { module = "org.springframework.boot:spring-boot-starter-oauth2-resource-server", version.ref = "org-springframework-boot-spring-boot-starter-oauth2-resource-server" }
-org-springframework-boot-spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security", version.ref = "org-springframework-boot-spring-boot-starter-security" }
-org-springframework-boot-spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test", version.ref = "org-springframework-boot-spring-boot-starter-test" }
-org-springframework-boot-spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation", version.ref = "org-springframework-boot-spring-boot-starter-validation" }
+blurhash = { module = "com.vanniktech:blurhash", version.ref = "blurhash" }
+caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }
+h2database = { module = "com.h2database:h2", version.ref = "h2database" }
+commons-io = { module = "commons-io:commons-io", version.ref = "commons-io" }
+fuzzywuzzy = { module = "me.xdrop:fuzzywuzzy", version.ref = "fuzzywuzzy" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+jackson-module-kotlin = { module = "tools.jackson.module:jackson-module-kotlin", version.ref = "jackson" }
+jakarta-validation-api = { module = "jakarta.validation:jakarta.validation-api", version.ref = "jakarta-validation" }
+kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlin-logging" }
+kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test" }
+kotlinx-coroutines-reactor = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-reactor" }
+micrometer-registry-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
+mjml4j = { module = "ch.digitalfondue.mjml4j:mjml4j", version.ref = "mjml4j" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+pf4j = { module = "org.pf4j:pf4j", version.ref = "pf4j" }
+pf4j-update = { module = "org.pf4j:pf4j-update", version.ref = "pf4j-update" }
+postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+reactor-kotlin-extensions = { module = "io.projectreactor.kotlin:reactor-kotlin-extensions" }
+reactor-test = { module = "io.projectreactor:reactor-test" }
+spring-boot-configuration-processor = { module = "org.springframework.boot:spring-boot-configuration-processor" }
+spring-boot-devtools = { module = "org.springframework.boot:spring-boot-devtools" }
+spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+spring-boot-starter-aspectj = { module = "org.springframework.boot:spring-boot-starter-aspectj" }
+spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
+spring-boot-starter-jackson = { module = "org.springframework.boot:spring-boot-starter-jackson" }
+spring-boot-starter-liquibase = { module = "org.springframework.boot:spring-boot-starter-liquibase" }
+spring-boot-starter-mail = { module = "org.springframework.boot:spring-boot-starter-mail" }
+spring-boot-starter-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-oauth2-client" }
+spring-boot-starter-oauth2-resource-server = { module = "org.springframework.boot:spring-boot-starter-oauth2-resource-server" }
+spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security" }
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+spring-boot-starter-webflux = { module = "org.springframework.boot:spring-boot-starter-webflux" }
+spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
+spring-cloud-bom = { module = "org.springframework.cloud:spring-cloud-dependencies", version.ref = "spring-cloud" }
+spring-cloud-starter = { module = "org.springframework.cloud:spring-cloud-starter" }
+spring-security-oauth2-jose = { module = "org.springframework.security:spring-security-oauth2-jose" }
+spring-security-test = { module = "org.springframework.security:spring-security-test" }
+springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter", version.ref = "testcontainers" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
+tika-core = { module = "org.apache.tika:tika-core", version.ref = "tika" }
+tika-parser-image-module = { module = "org.apache.tika:tika-parser-image-module", version.ref = "tika" }
+vaadin-bom = { module = "com.vaadin:vaadin-bom", version.ref = "vaadin" }
+vaadin-core = { module = "com.vaadin:vaadin-core" }
+vaadin-dev = { module = "com.vaadin:vaadin-dev" }
+vaadin-hilla-spring-boot-starter = { module = "com.vaadin:hilla-spring-boot-starter" }
+vaadin-spring-boot-starter = { module = "com.vaadin:vaadin-spring-boot-starter" }
+
+[plugins]
+kotlin-jpa = { id = "org.jetbrains.kotlin.plugin.jpa", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-kapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }
+kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }
+sonarqube = { id = "org.sonarqube", version.ref = "sonar" }
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "spring-dependency-management" }
+vaadin = { id = "com.vaadin", version.ref = "vaadin" }

@@ -20,8 +20,8 @@ import org.gameyfin.pluginapi.gamemetadata.Platform
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.springframework.data.repository.findByIdOrNull
 import java.nio.file.Path
+import java.util.Optional
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -51,7 +51,7 @@ class GameMetadataRefreshTest {
 
     @BeforeEach
     fun setup() {
-        every { repository.findByIdOrNull(6) } returns game
+        every { repository.findById(6) } returns Optional.of(game)
     }
 
     @AfterEach

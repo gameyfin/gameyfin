@@ -1,6 +1,5 @@
 package org.gameyfin.app.api
 
-import org.gameyfin.app.db.applicationTestDatabaseUrl
 import org.gameyfin.app.GameyfinApplication
 import org.gameyfin.app.api.security.ApiCredential
 import org.gameyfin.app.api.security.ApiCredentialRepository
@@ -9,26 +8,15 @@ import org.gameyfin.app.api.security.CredentialKind
 import org.gameyfin.app.collections.CollectionEndpoint
 import org.gameyfin.app.collections.CollectionService
 import org.gameyfin.app.collections.SmartCollectionService
-import org.gameyfin.app.collections.dto.CollectionCreateDto
-import org.gameyfin.app.collections.dto.CollectionMetadataUpdateDto
-import org.gameyfin.app.collections.dto.CollectionUpdateDto
-import org.gameyfin.app.collections.dto.SmartCollectionPreview
-import org.gameyfin.app.collections.dto.SmartCollectionSettings
-import org.gameyfin.app.collections.dto.SmartField
-import org.gameyfin.app.collections.dto.SmartMatch
-import org.gameyfin.app.collections.dto.SmartOperator
-import org.gameyfin.app.collections.dto.SmartRule
-import org.gameyfin.app.collections.repositories.CollectionRepository
+import org.gameyfin.app.collections.dto.*
 import org.gameyfin.app.collections.entities.CollectionVisibility
+import org.gameyfin.app.collections.repositories.CollectionRepository
 import org.gameyfin.app.config.ConfigProperties
 import org.gameyfin.app.config.ConfigService
 import org.gameyfin.app.core.Role
-import org.gameyfin.app.games.entities.Company
-import org.gameyfin.app.games.entities.CompanyType
-import org.gameyfin.app.games.entities.Game
+import org.gameyfin.app.db.applicationTestDatabaseUrl
+import org.gameyfin.app.games.entities.*
 import org.gameyfin.app.games.repositories.CompanyRepository
-import org.gameyfin.app.games.entities.GameFieldApiSource
-import org.gameyfin.app.games.entities.GameMetadata
 import org.gameyfin.app.games.repositories.GameRepository
 import org.gameyfin.app.libraries.LibraryRepository
 import org.gameyfin.app.libraries.entities.Library
@@ -58,12 +46,12 @@ import org.springframework.core.env.Environment
 import org.springframework.core.io.ResourceLoader
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpServletRequest
+import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypes
+import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypesScanner
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypes
-import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypesScanner
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.transaction.PlatformTransactionManager
@@ -103,13 +91,25 @@ class PublicApiIntegrationTest {
     @Test
     fun `discover combines personal taste with explicitly shared activity and honors revocation`() {
         val library = libraries.save(Library(name = "Discover"))
-        val catalog = games.saveAll(listOf(
-            Game(library = library, title = "Seed", genres = listOf(Genre.PUZZLE), metadata = GameMetadata("/discover/seed")),
-            Game(library = library, title = "Another seed", metadata = GameMetadata("/discover/second-seed")),
-            Game(library = library, title = "Similar puzzle", genres = listOf(Genre.PUZZLE), metadata = GameMetadata("/discover/puzzle")),
-            Game(library = library, title = "Peer favourite", metadata = GameMetadata("/discover/peer-favourite")),
-            Game(library = library, title = "Popular", metadata = GameMetadata("/discover/popular"))
-        ))
+        val catalog = games.saveAll(
+            listOf(
+                Game(
+                    library = library,
+                    title = "Seed",
+                    genres = listOf(Genre.PUZZLE),
+                    metadata = GameMetadata("/discover/seed")
+                ),
+                Game(library = library, title = "Another seed", metadata = GameMetadata("/discover/second-seed")),
+                Game(
+                    library = library,
+                    title = "Similar puzzle",
+                    genres = listOf(Genre.PUZZLE),
+                    metadata = GameMetadata("/discover/puzzle")
+                ),
+                Game(library = library, title = "Peer favourite", metadata = GameMetadata("/discover/peer-favourite")),
+                Game(library = library, title = "Popular", metadata = GameMetadata("/discover/popular"))
+            )
+        )
         val (seed, secondSeed, puzzle, peerFavourite, popular) = catalog.map { it.id!! }
         val reader = socialMember("discover-reader")
         val peer = socialMember("discover-peer")
@@ -148,7 +148,9 @@ class PublicApiIntegrationTest {
 
             assertFalse(asMember(peer) { recommendations.setSharesActivity(false) })
             assertFalse(asMember(peer) { recommendations.sharesActivity() })
-            assertEquals(listOf(puzzle), asMember(reader) { recommendations.discover().recommendations.map { it.gameId } })
+            assertEquals(
+                listOf(puzzle),
+                asMember(reader) { recommendations.discover().recommendations.map { it.gameId } })
             assertEquals(DiscoveryKind.EMPTY, asMember(newcomer) { recommendations.discover().kind })
             asMember(reader) {
                 social.rate(seed, 1)
@@ -175,7 +177,8 @@ class PublicApiIntegrationTest {
     @Test
     fun `ratings and play status stay independent and review moderation targets the inspected version`() {
         val library = libraries.save(Library(name = "Social activity"))
-        val game = games.save(Game(library = library, title = "Activity game", metadata = GameMetadata("/activity/game")))
+        val game =
+            games.save(Game(library = library, title = "Activity game", metadata = GameMetadata("/activity/game")))
         val id = game.id!!
         val owner = socialMember("review-author")
         val reader = socialMember("review-reader")
@@ -261,7 +264,8 @@ class PublicApiIntegrationTest {
     @Test
     fun `collection visibility applies to open streams direct links sync and the catalogue API`() {
         val library = libraries.save(Library(name = "Social collections"))
-        val game = games.save(Game(library = library, title = "Collection game", metadata = GameMetadata("/collections/game")))
+        val game =
+            games.save(Game(library = library, title = "Collection game", metadata = GameMetadata("/collections/game")))
         val owner = socialMember("collection-owner")
         val reader = socialMember("collection-reader")
         val admin = socialMember("collection-admin", Role.ADMIN)
@@ -311,13 +315,27 @@ class PublicApiIntegrationTest {
             try {
                 assertFalse(id in assertNotNull(readerSnapshots.poll(5, TimeUnit.SECONDS)))
                 assertFalse(id in assertNotNull(guestSnapshots.poll(5, TimeUnit.SECONDS)))
-                asMember(owner) { collections.updateOwned(CollectionUpdateDto(id, visibility = CollectionVisibility.MEMBERS_ONLY)) }
+                asMember(owner) {
+                    collections.updateOwned(
+                        CollectionUpdateDto(
+                            id,
+                            visibility = CollectionVisibility.MEMBERS_ONLY
+                        )
+                    )
+                }
                 awaitSnapshot(readerSnapshots, id, true)
                 assertNull(collections.getDtoById(id))
                 assertEquals(200, request("/v1/collections/$id", readerToken).statusCode())
                 assertEquals(404, request("/v1/collections/$id", serviceToken).statusCode())
 
-                asMember(owner) { collections.updateOwned(CollectionUpdateDto(id, visibility = CollectionVisibility.PUBLIC)) }
+                asMember(owner) {
+                    collections.updateOwned(
+                        CollectionUpdateDto(
+                            id,
+                            visibility = CollectionVisibility.PUBLIC
+                        )
+                    )
+                }
                 awaitSnapshot(guestSnapshots, id, true)
                 assertEquals(200, request("/v1/collections/$id", serviceToken).statusCode())
                 val sorted = request("/v1/collections?sort=name", serviceToken)
@@ -329,7 +347,14 @@ class PublicApiIntegrationTest {
                 asMember(owner) { collections.updateOwned(CollectionUpdateDto(id, metadata = showOnHomepage)) }
                 awaitSnapshot(readerSnapshots, id, true)
                 awaitSnapshot(guestSnapshots, id, true)
-                asMember(owner) { collections.updateOwned(CollectionUpdateDto(id, visibility = CollectionVisibility.PRIVATE)) }
+                asMember(owner) {
+                    collections.updateOwned(
+                        CollectionUpdateDto(
+                            id,
+                            visibility = CollectionVisibility.PRIVATE
+                        )
+                    )
+                }
                 awaitSnapshot(readerSnapshots, id, null)
                 awaitSnapshot(guestSnapshots, id, null)
                 assertFalse(id in asMember(reader) { collections.sync(Instant.EPOCH).allIds })
@@ -367,7 +392,13 @@ class PublicApiIntegrationTest {
             }
             assertNull(asMember(reader) { collections.getDtoById(favourite) })
             asMember(owner) {
-                collections.updateOwned(CollectionUpdateDto(favourite, visibility = CollectionVisibility.PUBLIC, metadata = showOnHomepage))
+                collections.updateOwned(
+                    CollectionUpdateDto(
+                        favourite,
+                        visibility = CollectionVisibility.PUBLIC,
+                        metadata = showOnHomepage
+                    )
+                )
                 collections.deleteOwned(id)
             }
             val sharedFavourite = assertNotNull(collections.getDtoById(favourite))
@@ -383,19 +414,30 @@ class PublicApiIntegrationTest {
     @Test
     fun `collection creation saves visibility and applies smart rules immediately`() {
         val library = libraries.save(Library(name = "Smart creation library"))
-        val match = games.save(Game(library = library, title = "Smart creation match", metadata = GameMetadata("/smart/create/match")))
-        val miss = games.save(Game(library = library, title = "Other game", metadata = GameMetadata("/smart/create/miss")))
+        val match = games.save(
+            Game(
+                library = library,
+                title = "Smart creation match",
+                metadata = GameMetadata("/smart/create/match")
+            )
+        )
+        val miss =
+            games.save(Game(library = library, title = "Other game", metadata = GameMetadata("/smart/create/miss")))
         val owner = socialMember("smart-create-owner")
         val reader = socialMember("smart-create-reader")
         val admin = socialMember("smart-create-admin", Role.ADMIN)
-        val rule = SmartRule(SmartMatch.ALL, listOf(
-            SmartRule(field = SmartField.TITLE, operator = SmartOperator.EQUALS, value = match.title)
-        ))
+        val rule = SmartRule(
+            SmartMatch.ALL, listOf(
+                SmartRule(field = SmartField.TITLE, operator = SmartOperator.EQUALS, value = match.title)
+            )
+        )
         try {
             val customId = asMember(owner) {
-                collectionEndpoint.createCustomCollection(CollectionCreateDto(
-                    "Smart creation custom", visibility = CollectionVisibility.MEMBERS_ONLY, smartRule = rule
-                ))
+                collectionEndpoint.createCustomCollection(
+                    CollectionCreateDto(
+                        "Smart creation custom", visibility = CollectionVisibility.MEMBERS_ONLY, smartRule = rule
+                    )
+                )
             }
             val custom = assertNotNull(asMember(reader) { collections.getDtoById(customId) })
             assertEquals(CollectionVisibility.MEMBERS_ONLY, custom.visibility)
@@ -405,11 +447,18 @@ class PublicApiIntegrationTest {
 
             val curated = asMember(admin) {
                 assertFailsWith<IllegalArgumentException> {
-                    collections.create(CollectionCreateDto("Smart creation curated", smartRule = SmartRule(SmartMatch.ALL)))
+                    collections.create(
+                        CollectionCreateDto(
+                            "Smart creation curated",
+                            smartRule = SmartRule(SmartMatch.ALL)
+                        )
+                    )
                 }
-                collectionEndpoint.createCollection(CollectionCreateDto(
-                    "Smart creation curated", visibility = CollectionVisibility.PRIVATE, smartRule = rule
-                ))
+                collectionEndpoint.createCollection(
+                    CollectionCreateDto(
+                        "Smart creation curated", visibility = CollectionVisibility.PRIVATE, smartRule = rule
+                    )
+                )
                 collections.sync(null).collections.single { it.name == "Smart creation curated" }
             }
             assertEquals(CollectionVisibility.PRIVATE, curated.visibility)
@@ -427,34 +476,61 @@ class PublicApiIntegrationTest {
         val infinityWard = companies.save(Company(name = "Infinity Ward", type = CompanyType.DEVELOPER))
         val treyarch = companies.save(Company(name = "Treyarch", type = CompanyType.DEVELOPER))
         val publisher = companies.save(Company(name = "Activision", type = CompanyType.PUBLISHER))
-        val retained = games.save(Game(library = library, title = "CALL OF DUTY_1",
-            developers = mutableListOf(infinityWard), metadata = GameMetadata("/smart/retained")))
-        val formerPick = games.save(Game(library = library, title = "Call of Duty 2",
-            developers = mutableListOf(treyarch), metadata = GameMetadata("/smart/manual")))
+        val retained = games.save(
+            Game(
+                library = library, title = "CALL OF DUTY_1",
+                developers = mutableListOf(infinityWard), metadata = GameMetadata("/smart/retained")
+            )
+        )
+        val formerPick = games.save(
+            Game(
+                library = library, title = "Call of Duty 2",
+                developers = mutableListOf(treyarch), metadata = GameMetadata("/smart/manual")
+            )
+        )
         val missingMetadata = games.save(Game(library = library, metadata = GameMetadata("/smart/missing")))
         val owner = socialMember("smart-owner")
         val other = socialMember("smart-other")
         val admin = socialMember("smart-admin", Role.ADMIN)
         val id = asMember(owner) {
-            collections.createCustom(CollectionCreateDto("Call of Duty Games", gameIds = listOf(retained.id!!, formerPick.id!!)))
+            collections.createCustom(
+                CollectionCreateDto(
+                    "Call of Duty Games",
+                    gameIds = listOf(retained.id!!, formerPick.id!!)
+                )
+            )
         }
         val curatedId = collections.createReturningId(CollectionCreateDto("Smart curated"))
         val initialDate = asMember(owner) { collections.getDtoById(id)!!.metadata.gamesAddedAt[retained.id!!] }
-        val rule = SmartRule(SmartMatch.ALL, listOf(
-            SmartRule(field = SmartField.TITLE, operator = SmartOperator.STARTS_WITH, value = "call of duty_"),
-            SmartRule(match = SmartMatch.ANY, rules = listOf(
-                SmartRule(field = SmartField.DEVELOPER, operator = SmartOperator.EQUALS, value = "infinity ward"),
-                SmartRule(field = SmartField.DEVELOPER, operator = SmartOperator.EQUALS, value = "TREYARCH")
-            ))
-        ))
-        val curatedRule = SmartRule(SmartMatch.ALL, listOf(
-            SmartRule(field = SmartField.PUBLISHER, operator = SmartOperator.CONTAINS, value = "vision"),
-            SmartRule(field = SmartField.GENRE, operator = SmartOperator.EQUALS, value = Genre.SHOOTER.name),
-            SmartRule(field = SmartField.THEME, operator = SmartOperator.EQUALS, value = Theme.ACTION.name),
-            SmartRule(field = SmartField.KEYWORD, operator = SmartOperator.CONTAINS, value = "%"),
-            SmartRule(field = SmartField.PLATFORM, operator = SmartOperator.EQUALS, value = Platform.PC_MICROSOFT_WINDOWS.name),
-            SmartRule(field = SmartField.LIBRARY, operator = SmartOperator.EQUALS, value = library.id.toString())
-        ))
+        val rule = SmartRule(
+            SmartMatch.ALL, listOf(
+                SmartRule(field = SmartField.TITLE, operator = SmartOperator.STARTS_WITH, value = "call of duty_"),
+                SmartRule(
+                    match = SmartMatch.ANY, rules = listOf(
+                        SmartRule(
+                            field = SmartField.DEVELOPER,
+                            operator = SmartOperator.EQUALS,
+                            value = "infinity ward"
+                        ),
+                        SmartRule(field = SmartField.DEVELOPER, operator = SmartOperator.EQUALS, value = "TREYARCH")
+                    )
+                )
+            )
+        )
+        val curatedRule = SmartRule(
+            SmartMatch.ALL, listOf(
+                SmartRule(field = SmartField.PUBLISHER, operator = SmartOperator.CONTAINS, value = "vision"),
+                SmartRule(field = SmartField.GENRE, operator = SmartOperator.EQUALS, value = Genre.SHOOTER.name),
+                SmartRule(field = SmartField.THEME, operator = SmartOperator.EQUALS, value = Theme.ACTION.name),
+                SmartRule(field = SmartField.KEYWORD, operator = SmartOperator.CONTAINS, value = "%"),
+                SmartRule(
+                    field = SmartField.PLATFORM,
+                    operator = SmartOperator.EQUALS,
+                    value = Platform.PC_MICROSOFT_WINDOWS.name
+                ),
+                SmartRule(field = SmartField.LIBRARY, operator = SmartOperator.EQUALS, value = library.id.toString())
+            )
+        )
         var addedId: Long? = null
         try {
             assertFailsWith<AccessDeniedException> { asMember(other) { smartCollections.settings(id) } }
@@ -468,7 +544,14 @@ class PublicApiIntegrationTest {
                 assertTrue(collections.getDtoById(id)!!.smartEnabled)
                 assertEquals(initialDate, collections.getDtoById(id)!!.metadata.gamesAddedAt[retained.id!!])
                 assertFailsWith<IllegalStateException> { collections.setOwnedMembership(id, formerPick.id!!, true) }
-                assertFailsWith<IllegalStateException> { collections.updateOwned(CollectionUpdateDto(id, gameIds = emptyList())) }
+                assertFailsWith<IllegalStateException> {
+                    collections.updateOwned(
+                        CollectionUpdateDto(
+                            id,
+                            gameIds = emptyList()
+                        )
+                    )
+                }
             }
             asMember(admin) { smartCollections.save(curatedId, SmartCollectionSettings(true, curatedRule)) }
             val token = key(setOf("collections:write", "collections:read", "games:read"))
@@ -483,9 +566,19 @@ class PublicApiIntegrationTest {
                     snapshot.find { it.id == curatedId }?.let { curatedSnapshots.offer(it.gameIds) }
                 }
             try {
-                val added = games.save(Game(library = library, title = "Call of Duty_3", developers = mutableListOf(treyarch),
-                    publishers = mutableListOf(publisher), genres = listOf(Genre.SHOOTER), themes = listOf(Theme.ACTION),
-                    platforms = mutableListOf(Platform.PC_MICROSOFT_WINDOWS), keywords = listOf("100%"), metadata = GameMetadata("/smart/new")))
+                val added = games.save(
+                    Game(
+                        library = library,
+                        title = "Call of Duty_3",
+                        developers = mutableListOf(treyarch),
+                        publishers = mutableListOf(publisher),
+                        genres = listOf(Genre.SHOOTER),
+                        themes = listOf(Theme.ACTION),
+                        platforms = mutableListOf(Platform.PC_MICROSOFT_WINDOWS),
+                        keywords = listOf("100%"),
+                        metadata = GameMetadata("/smart/new")
+                    )
+                )
                 val newId = added.id!!
                 addedId = newId
                 awaitMembership(snapshots, listOf(retained.id!!, newId))
@@ -808,6 +901,45 @@ class PublicApiIntegrationTest {
     }
 
     @Test
+    fun `game series can be read replaced and cleared`() {
+        val library = libraries.save(Library(name = "Public API series"))
+        val game = games.save(
+            Game(
+                library = library,
+                title = "Series game",
+                series = listOf("Original"),
+                metadata = GameMetadata("/series-game")
+            )
+        )
+        val path = "/v1/games/${game.id}"
+        val readKey = key(setOf("games:read"))
+        val writeKey = key(setOf("games:write"))
+
+        fun patch(body: String) = request(path, writeKey, "PATCH", body, "application/merge-patch+json")
+
+        fun assertSeries(response: HttpResponse<String>, vararg expected: String) {
+            assertEquals(200, response.statusCode(), response.body())
+            val series = mapper.readTree(response.body())["series"]
+            assertTrue(series.isArray)
+            assertEquals(expected.toList(), (0 until series.size()).map { series[it].asString() })
+        }
+
+        assertSeries(request(path, readKey), "Original")
+        assertSeries(patch("""{"series":[" First ","Second","First"]}"""), "First", "Second")
+        assertSeries(patch("""{"title":"Renamed"}"""), "First", "Second")
+        assertEquals(400, patch("""{"series":null}""").statusCode())
+        assertEquals(400, patch("""{"series":[null]}""").statusCode())
+        assertEquals(400, patch("""{"series":[" "]}""").statusCode())
+        assertSeries(request(path, readKey), "First", "Second")
+        TransactionTemplate(transactions).executeWithoutResult {
+            val stored = games.findById(game.id!!).get()
+            assertIs<GameFieldApiSource>(stored.metadata.fields.getValue("series").source)
+        }
+        assertSeries(patch("""{"series":[]}"""))
+        assertSeries(request(path, readKey))
+    }
+
+    @Test
     fun `personal keys observe role changes and disabled accounts`() {
         val owner = users.save(
             User(
@@ -920,10 +1052,10 @@ class PublicApiIntegrationTest {
                 enabled = true, roles = listOf(Role.ADMIN)
             )
         )
-        org.springframework.security.core.context.SecurityContextHolder.getContext().authentication =
-            org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+        SecurityContextHolder.getContext().authentication =
+            UsernamePasswordAuthenticationToken(
                 owner.username, null,
-                listOf(org.springframework.security.core.authority.SimpleGrantedAuthority(Role.Names.ADMIN))
+                listOf(SimpleGrantedAuthority(Role.Names.ADMIN))
             )
         try {
             for (serviceKey in listOf(false, true)) {
@@ -948,7 +1080,7 @@ class PublicApiIntegrationTest {
                 assertEquals(401, request("/v1/games", regenerated.secret).statusCode())
             }
         } finally {
-            org.springframework.security.core.context.SecurityContextHolder.clearContext()
+            SecurityContextHolder.clearContext()
         }
     }
 

@@ -6,17 +6,17 @@ version = rootProject.version
 val appMainClass = "org.gameyfin.app.GameyfinApplicationKt"
 
 plugins {
-    id("org.springframework.boot")
-    id("io.spring.dependency-management")
-    id("com.vaadin")
-    kotlin("jvm")
-    kotlin("plugin.spring")
-    kotlin("plugin.jpa")
-    id("com.google.devtools.ksp")
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.spring.dependency.management)
+    alias(libs.plugins.vaadin)
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.spring)
+    alias(libs.plugins.kotlin.jpa)
+    alias(libs.plugins.ksp)
     application
     jacoco
-    id("org.sonarqube")
-    kotlin("kapt")
+    alias(libs.plugins.sonarqube)
+    alias(libs.plugins.kotlin.kapt)
 }
 
 application {
@@ -44,90 +44,90 @@ repositories {
 
 dependencies {
     // Spring Boot
-    implementation("org.springframework.boot:spring-boot-starter-actuator")
-    implementation("org.springframework.boot:spring-boot-starter-security")
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:${rootProject.extra["springDocVersion"]}")
-    implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation("org.springframework.boot:spring-boot-starter-aspectj")
-    implementation("org.springframework.boot:spring-boot-starter-jackson")
-    implementation("org.springframework.cloud:spring-cloud-starter")
-    implementation("jakarta.validation:jakarta.validation-api:${rootProject.extra["jakartaValidationVersion"]}")
+    implementation(libs.spring.boot.starter.actuator)
+    implementation(libs.spring.boot.starter.security)
+    implementation(libs.springdoc.openapi.starter.webmvc.ui)
+    implementation(libs.spring.boot.starter.validation)
+    implementation(libs.spring.boot.starter.aspectj)
+    implementation(libs.spring.boot.starter.jackson)
+    implementation(libs.spring.cloud.starter)
+    implementation(libs.jakarta.validation.api)
 
     // Kotlin extensions
-    implementation(kotlin("reflect"))
+    implementation(libs.kotlin.reflect)
 
     // Reactive
-    implementation("org.springframework.boot:spring-boot-starter-webflux")
-    implementation("io.projectreactor.kotlin:reactor-kotlin-extensions")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
+    implementation(libs.spring.boot.starter.webflux)
+    implementation(libs.reactor.kotlin.extensions)
+    implementation(libs.kotlinx.coroutines.reactor)
 
     // Vaadin Hilla
-    implementation("com.vaadin:vaadin-core") {
+    implementation(libs.vaadin.core) {
         exclude("com.vaadin:flow-react")
     }
-    implementation("com.vaadin:vaadin-spring-boot-starter")
-    implementation("com.vaadin:hilla-spring-boot-starter")
+    implementation(libs.vaadin.spring.boot.starter)
+    implementation(libs.vaadin.hilla.spring.boot.starter)
 
     // Logging
-    implementation("io.github.oshai:kotlin-logging-jvm:${rootProject.extra["kotlinLoggingVersion"]}")
+    implementation(libs.kotlin.logging)
 
     // Persistence & I/O
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
-    implementation("org.springframework.boot:spring-boot-starter-liquibase")
-    implementation("commons-io:commons-io:${rootProject.extra["commonsIoVersion"]}")
-    implementation("com.google.guava:guava:${rootProject.extra["guavaVersion"]}")
+    implementation(libs.spring.boot.starter.data.jpa)
+    implementation(libs.spring.boot.starter.liquibase)
+    implementation(libs.commons.io)
+    implementation(libs.guava)
 
     // SSO
-    implementation("org.springframework.boot:spring-boot-starter-oauth2-client")
-    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
-    implementation("org.springframework.security:spring-security-oauth2-jose")
+    implementation(libs.spring.boot.starter.oauth2.client)
+    implementation(libs.spring.boot.starter.oauth2.resource.server)
+    implementation(libs.spring.security.oauth2.jose)
 
     // Notifications
-    implementation("org.springframework.boot:spring-boot-starter-mail")
-    implementation("ch.digitalfondue.mjml4j:mjml4j:${rootProject.extra["mjml4jVersion"]}")
+    implementation(libs.spring.boot.starter.mail)
+    implementation(libs.mjml4j)
 
     // Plugins
     implementation(project(":plugin-api"))
-    implementation("org.pf4j:pf4j-update:${rootProject.extra["pf4jUpdateVersion"]}") {
+    implementation(libs.pf4j.update) {
         // The PF4J version is provided by the plugin-api
         exclude(group = "org.pf4j", module = "pf4j")
     }
 
     // Caching
-    implementation("com.github.ben-manes.caffeine:caffeine:${rootProject.extra["caffeineVersion"]}")
+    implementation(libs.caffeine)
 
     // Utils
-    implementation("org.apache.tika:tika-core:${rootProject.extra["tikaVersion"]}")
-    implementation("org.apache.tika:tika-parser-image-module:${rootProject.extra["tikaVersion"]}")
-    implementation("me.xdrop:fuzzywuzzy:${rootProject.extra["fuzzywuzzyVersion"]}")
-    implementation("com.vanniktech:blurhash:${rootProject.extra["blurhashVersion"]}")
+    implementation(libs.tika.core)
+    implementation(libs.tika.parser.image.module)
+    implementation(libs.fuzzywuzzy)
+    implementation(libs.blurhash)
 
     // Development
-    developmentOnly("org.springframework.boot:spring-boot-devtools")
-    developmentOnly("com.vaadin:vaadin-dev")
-    annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
-    kapt("org.springframework.boot:spring-boot-configuration-processor")
-    runtimeOnly("com.h2database:h2")
-    runtimeOnly("org.postgresql:postgresql")
-    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
+    developmentOnly(libs.spring.boot.devtools)
+    developmentOnly(libs.vaadin.dev)
+    annotationProcessor(libs.spring.boot.configuration.processor)
+    kapt(libs.spring.boot.configuration.processor)
+    runtimeOnly(libs.h2database)
+    runtimeOnly(libs.postgresql)
+    runtimeOnly(libs.micrometer.registry.prometheus)
 
     // Testing
-    testImplementation(kotlin("test"))
-    testImplementation("org.springframework.boot:spring-boot-starter-test") {
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.spring.boot.starter.test) {
         exclude(group = "org.mockito", module = "mockito-core")
     }
-    testImplementation("io.mockk:mockk:${rootProject.extra["mockkVersion"]}")
-    testImplementation("org.springframework.security:spring-security-test")
-    testImplementation("io.projectreactor:reactor-test")
-    testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation("org.testcontainers:junit-jupiter:${rootProject.extra["testContainersVersion"]}")
-    testImplementation("org.testcontainers:postgresql:${rootProject.extra["testContainersVersion"]}")
+    testImplementation(libs.mockk)
+    testImplementation(libs.spring.security.test)
+    testImplementation(libs.reactor.test)
+    testImplementation(libs.spring.boot.testcontainers)
+    testImplementation(libs.testcontainers.junit.jupiter)
+    testImplementation(libs.testcontainers.postgresql)
 }
 
 dependencyManagement {
     imports {
-        mavenBom("com.vaadin:vaadin-bom:${rootProject.extra["vaadinVersion"]}")
-        mavenBom("org.springframework.cloud:spring-cloud-dependencies:${rootProject.extra["springCloudVersion"]}")
+        mavenBom(libs.vaadin.bom.get().let { "${it.group}:${it.name}:${it.version}" })
+        mavenBom(libs.spring.cloud.bom.get().let { "${it.group}:${it.name}:${it.version}" })
     }
 }
 

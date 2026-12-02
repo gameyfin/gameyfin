@@ -6,6 +6,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import me.xdrop.fuzzywuzzy.FuzzySearch
 import org.apache.commons.io.FilenameUtils
+import org.gameyfin.app.api.security.ApiPrincipal
+import org.gameyfin.app.api.security.CredentialKind
 import org.gameyfin.app.config.ConfigProperties
 import org.gameyfin.app.config.ConfigService
 import org.gameyfin.app.core.alphaNumeric
@@ -300,7 +302,7 @@ class GameService(
         }
     }
 
-    private fun markMediaEdited(existingGame: Game, field: String, newEditingSource: () -> GameFieldSource) {
+    private fun markFieldEdited(existingGame: Game, field: String, newEditingSource: () -> GameFieldSource) {
         val metadata = existingGame.metadata.fields[field]
         if (metadata == null) {
             existingGame.metadata.fields[field] = GameFieldMetadata(source = newEditingSource())
@@ -327,21 +329,21 @@ class GameService(
         val images =
             gameUpdateDto.images?.map { resolveImage(it, ImageType.SCREENSHOT, existingGame, uploads, uploadTypes) }
         require(images == null || images.map { it.id }.distinct().size == images.size) { "Screenshots must be unique" }
-        cover?.let { existingGame.coverImage = it; markMediaEdited(existingGame, "coverImage", newEditingSource) }
-        header?.let { existingGame.headerImage = it; markMediaEdited(existingGame, "headerImage", newEditingSource) }
+        cover?.let { existingGame.coverImage = it; markFieldEdited(existingGame, "coverImage", newEditingSource) }
+        header?.let { existingGame.headerImage = it; markFieldEdited(existingGame, "headerImage", newEditingSource) }
         images?.let {
             existingGame.replaceMediaSources(
                 "images", selectedImageSources!!, GameFieldMetadata(source = newEditingSource())
             )
             existingGame.images = it.toMutableList()
-            markMediaEdited(existingGame, "images", newEditingSource)
+            markFieldEdited(existingGame, "images", newEditingSource)
         }
         videoUrls?.let {
             existingGame.replaceMediaSources(
                 "videoUrls", selectedVideoSources!!, GameFieldMetadata(source = newEditingSource())
             )
             existingGame.videoUrls = it
-            markMediaEdited(existingGame, "videoUrls", newEditingSource)
+            markFieldEdited(existingGame, "videoUrls", newEditingSource)
         }
         gameUpdateDto.mediaOrder?.let { existingGame.mediaOrder = it }
     }
@@ -371,7 +373,7 @@ class GameService(
             imageService.downloadIfNew(newCoverImage)
 
             existingGame.coverImage = newCoverImage
-            markMediaEdited(existingGame, "coverImage", newEditingSource)
+            markFieldEdited(existingGame, "coverImage", newEditingSource)
         }
         gameUpdateDto.headerUrl?.let {
             val newHeaderImage = imageService.createOrGet(
@@ -380,7 +382,7 @@ class GameService(
             imageService.downloadIfNew(newHeaderImage)
 
             existingGame.headerImage = newHeaderImage
-            markMediaEdited(existingGame, "headerImage", newEditingSource)
+            markFieldEdited(existingGame, "headerImage", newEditingSource)
         }
         gameUpdateDto.comment?.let {
             existingGame.comment = it
@@ -416,8 +418,8 @@ class GameService(
         }
         gameUpdateDto.series?.let {
             require(it.all { name -> name.isNotBlank() && name.length <= 255 }) { "Invalid series name" }
-            existingGame.series = it.map(String::trim).distinct()
-            existingGame.metadata.fields["series"] = GameFieldMetadata(source = newEditingSource())
+            existingGame.series = it.map(String::trim).distinct().toMutableList()
+            markFieldEdited(existingGame, "series", newEditingSource)
         }
         gameUpdateDto.features?.let {
             existingGame.features = it.toMutableList()
@@ -462,8 +464,8 @@ class GameService(
     }
 
     fun editingSourceFactory(): () -> GameFieldSource {
-        val principal = getCurrentAuth()?.principal as? org.gameyfin.app.api.security.ApiPrincipal
-        if (principal?.kind == org.gameyfin.app.api.security.CredentialKind.SERVICE) {
+        val principal = getCurrentAuth()?.principal as? ApiPrincipal
+        if (principal?.kind == CredentialKind.SERVICE) {
             return { GameFieldApiSource(principal.credentialId, principal.credentialName) }
         }
         val user = getEditingUser()
@@ -471,7 +473,7 @@ class GameService(
     }
 
     private fun getEditingUser(): User = when (val userDetails = getCurrentAuth()?.principal) {
-        is org.gameyfin.app.api.security.ApiPrincipal -> userService.getByUsernameNonNull(userDetails.name)
+        is ApiPrincipal -> userService.getByUsernameNonNull(userDetails.name)
         is UserDetails -> userService.getByUsernameNonNull(userDetails.username)
         is OidcUser -> {
             val subject = userDetails.subject ?: error("OidcUser has no subject claim")

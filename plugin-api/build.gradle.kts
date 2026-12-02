@@ -3,23 +3,23 @@ import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import org.gradle.plugins.signing.Sign
 
 plugins {
-    kotlin("jvm")
+    alias(libs.plugins.kotlin.jvm)
     `java-library`
-    id("com.vanniktech.maven.publish")
+    alias(libs.plugins.maven.publish)
 }
 
 group = "org.gameyfin"
 
 dependencies {
     // PF4J (shared)
-    api("org.pf4j:pf4j:${rootProject.extra["pf4jVersion"]}")
+    api(libs.pf4j)
 
     // Logging
-    implementation("io.github.oshai:kotlin-logging-jvm:${rootProject.extra["kotlinLoggingVersion"]}")
+    implementation(libs.kotlin.logging)
 
     // JSON serialization
-    implementation("tools.jackson.module:jackson-module-kotlin:${rootProject.extra["jacksonVersion"]}")
-    compileOnly("tools.jackson.core:jackson-databind:${rootProject.extra["jacksonVersion"]}")
+    implementation(libs.jackson.module.kotlin)
+    compileOnly(libs.jackson.databind)
 }
 
 mavenPublishing {

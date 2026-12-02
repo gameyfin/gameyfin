@@ -5,8 +5,8 @@ import org.springframework.beans.factory.getBean
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner
 import org.springframework.context.annotation.Configuration
-import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.postgresql.PostgreSQLContainer
 import java.io.File
 import java.nio.file.Files
 import javax.sql.DataSource
@@ -26,7 +26,7 @@ class MigrationIntegrationTest {
 
     @Test
     fun `test migration against new Postgres database`() {
-        val postgres = PostgreSQLContainer<Nothing>("postgres:alpine")
+        val postgres = PostgreSQLContainer("postgres:alpine")
         postgres.start()
 
         contextRunner.withPropertyValues(
