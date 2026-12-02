@@ -1,6 +1,6 @@
 {
   "name": "gameyfin",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "type": "module",
   "dependencies": {
     "@heroui/react": "^3.2.8",
