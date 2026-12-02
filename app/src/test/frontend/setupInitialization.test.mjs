@@ -6,20 +6,22 @@ import ts from "typescript";
 
 function fixture(initialPath = "/setup") {
     let pathname = initialPath;
-    let previousDependencies;
+    const previousDependencies = [];
+    let effectIndex;
     const calls = [];
     const auth = {state: {initializing: false, loading: false}};
     const noop = () => {};
+    const runEffect = (effect, deps) => {
+        const index = effectIndex++;
+        const previous = previousDependencies[index];
+        if (!previous || deps.some((dep, i) => dep !== previous[i])) {
+            previousDependencies[index] = deps;
+            effect();
+        }
+    };
     const state = new Proxy({}, {get: (_, name) => (...args) => calls.push({name, args})});
     const dependencies = {
-        "react": {
-            useEffect: (effect, deps) => {
-                if (!previousDependencies || deps.some((dep, index) => dep !== previousDependencies[index])) {
-                    previousDependencies = deps;
-                    effect();
-                }
-            }
-        },
+        "react": {useEffect: runEffect, useLayoutEffect: runEffect},
         "react/jsx-runtime": {jsx: noop, jsxs: noop},
         "react-router": {useLocation: () => ({pathname}), useNavigate: () => noop},
         "@phosphor-icons/react": {IconContext: {Provider: noop}},
@@ -53,6 +55,7 @@ function fixture(initialPath = "/setup") {
         calls,
         render: (path = pathname) => {
             pathname = path;
+            effectIndex = 0;
             exports.render();
         }
     };
@@ -70,11 +73,24 @@ test("leaving setup starts synchronization even when the auth state is unchanged
     const f = fixture();
     f.render();
     f.calls.length = 0;
-    f.render("/login");
-    for (const name of ["initializeGameState", "initializeLibraryState", "initializeCollectionState"]) {
+    f.render("/");
+    for (const name of ["initializeGameState", "initializeLibraryState"]) {
         const calls = f.calls.filter(call => call.name === name);
         assert.equal(calls.length, 1, `${name} should start after setup`);
         assert.deepEqual(Array.from(calls[0].args), ["anonymous:"]);
+    }
+    assert.ok(f.calls.some(call => call.name === "initializeCollectionState" && call.args[0] === false));
+});
+
+test("invitation acceptance skips protected synchronization until leaving the invitation page", () => {
+    for (const path of ["/accept-invitation", "/accept-invitation/"]) {
+        const f = fixture(path);
+        f.render();
+        assert.deepEqual(f.calls, []);
+
+        f.render("/");
+        assert.ok(f.calls.some(call => call.name === "initializeGameState"));
+        assert.ok(f.calls.some(call => call.name === "initializeCollectionState"));
     }
 });
 
