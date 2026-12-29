@@ -15,20 +15,17 @@ class PluginUpdateDtoTest {
 
     @Test
     fun `dto should store all properties correctly`() {
-        val config = mapOf("key1" to "value1")
         val configValidation = PluginConfigValidationResult(PluginConfigValidationResultType.VALID)
 
         val dto = PluginUpdateDto(
             id = "test-plugin",
             state = PluginState.STARTED,
-            config = config,
             configValidation = configValidation,
             priority = 10
         )
 
         assertEquals("test-plugin", dto.id)
         assertEquals(PluginState.STARTED, dto.state)
-        assertEquals(config, dto.config)
         assertEquals(configValidation, dto.configValidation)
         assertEquals(10, dto.priority)
     }
@@ -41,7 +38,6 @@ class PluginUpdateDtoTest {
 
         assertEquals("test-plugin", dto.id)
         assertNull(dto.state)
-        assertNull(dto.config)
         assertNull(dto.configValidation)
         assertNull(dto.priority)
     }
@@ -55,22 +51,6 @@ class PluginUpdateDtoTest {
 
         assertEquals("plugin-id", dto.id)
         assertEquals(PluginState.STOPPED, dto.state)
-        assertNull(dto.config)
-        assertNull(dto.configValidation)
-        assertNull(dto.priority)
-    }
-
-    @Test
-    fun `dto should handle config update only`() {
-        val config = mapOf("key" to "value")
-        val dto = PluginUpdateDto(
-            id = "plugin-id",
-            config = config
-        )
-
-        assertEquals("plugin-id", dto.id)
-        assertEquals(config, dto.config)
-        assertNull(dto.state)
         assertNull(dto.configValidation)
         assertNull(dto.priority)
     }
@@ -85,7 +65,6 @@ class PluginUpdateDtoTest {
         assertEquals("plugin-id", dto.id)
         assertEquals(5, dto.priority)
         assertNull(dto.state)
-        assertNull(dto.config)
         assertNull(dto.configValidation)
     }
 
@@ -100,30 +79,7 @@ class PluginUpdateDtoTest {
         assertEquals("plugin-id", dto.id)
         assertEquals(validation, dto.configValidation)
         assertNull(dto.state)
-        assertNull(dto.config)
         assertNull(dto.priority)
-    }
-
-    @Test
-    fun `dto should handle empty config`() {
-        val dto = PluginUpdateDto(
-            id = "plugin-id",
-            config = emptyMap()
-        )
-
-        assertEquals(emptyMap(), dto.config)
-    }
-
-    @Test
-    fun `dto should handle config with null values`() {
-        val config = mapOf("key1" to "value1", "key2" to null)
-        val dto = PluginUpdateDto(
-            id = "plugin-id",
-            config = config
-        )
-
-        assertEquals("value1", dto.config!!["key1"])
-        assertNull(dto.config["key2"])
     }
 
     @Test
@@ -147,7 +103,6 @@ class PluginUpdateDtoTest {
         val dto = PluginUpdateDto(id = "plugin")
 
         assertNull(dto.state)
-        assertNull(dto.config)
         assertNull(dto.configValidation)
         assertNull(dto.priority)
         assertNull(dto.plugin)

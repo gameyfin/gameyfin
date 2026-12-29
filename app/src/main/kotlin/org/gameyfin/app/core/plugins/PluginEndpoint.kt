@@ -5,6 +5,7 @@ import com.vaadin.hilla.Endpoint
 import jakarta.annotation.security.RolesAllowed
 import org.gameyfin.app.core.Role
 import org.gameyfin.app.core.annotations.DynamicPublicAccess
+import org.gameyfin.app.core.plugins.dto.PluginConfigDto
 import org.gameyfin.app.core.plugins.dto.PluginUpdateDto
 import org.gameyfin.pluginapi.core.config.PluginConfigValidationResult
 import reactor.core.publisher.Flux
@@ -21,6 +22,12 @@ class PluginEndpoint(
     }
 
     fun getAll() = pluginService.getAll().sortedByDescending { it.priority }
+
+    @RolesAllowed(Role.Names.ADMIN)
+    fun getConfig(pluginId: String) = PluginConfigDto(
+        config = pluginService.getConfig(pluginId),
+        validation = pluginService.validatePluginConfig(pluginId)
+    )
 
     @RolesAllowed(Role.Names.ADMIN)
     fun enablePlugin(pluginId: String) = pluginService.enablePlugin(pluginId)
