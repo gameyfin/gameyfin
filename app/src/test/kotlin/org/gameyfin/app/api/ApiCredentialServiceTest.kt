@@ -3,10 +3,12 @@ package org.gameyfin.app.api
 import io.mockk.*
 import org.gameyfin.app.api.security.*
 import org.gameyfin.app.core.Role
+import org.gameyfin.app.core.security.LiveUserAuthentication
 import org.gameyfin.app.core.security.RoleHierarchyConfig
 import org.gameyfin.app.users.UserService
 import org.gameyfin.app.users.dto.ExtendedUserInfoDto
 import org.gameyfin.app.users.entities.User
+import org.gameyfin.app.users.extensions.toExtendedUserInfoDto
 import org.gameyfin.app.users.persistence.UserRepository
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -47,6 +49,46 @@ class ApiCredentialServiceTest {
             roles = owner.roles
         )
         every { repository.save(any()) } answers { firstArg() }
+    }
+
+    private fun liveSession(): LiveUserAuthentication {
+        val original = UsernamePasswordAuthenticationToken.authenticated(owner.username, null, emptyList())
+        val auth = LiveUserAuthentication(original, owner.toExtendedUserInfoDto(), RoleHierarchyConfig().roleHierarchy())
+        SecurityContextHolder.getContext().authentication = auth
+        every { users.findForUpdate(7) } returns owner
+        return auth
+    }
+
+    @Test
+    fun `personal token creation rechecks linking under lock and accepts a fresh session`() {
+        liveSession()
+        owner.oidcIssuer = "https://idp"
+        owner.oidcProviderId = "subject"
+        val input = CredentialInput("personal")
+        assertFailsWith<AccessDeniedException> { service.create(false, input) }
+        verify(exactly = 0) { repository.save(any()) }
+
+        liveSession()
+        val saved = slot<ApiCredential>()
+        every { repository.save(capture(saved)) } answers { firstArg() }
+        service.create(false, input)
+        assertSame(owner, saved.captured.owner)
+        verify(exactly = 2) { users.findForUpdate(7) }
+    }
+
+    @Test
+    fun `personal token creation rejects revoked sessions and unavailable owners`() {
+        val auth = liveSession()
+        fun denied() = assertFailsWith<AccessDeniedException> { service.create(false, CredentialInput("personal")) }
+        owner.enabled = false
+        denied()
+        owner.enabled = true
+        auth.refresh(null)
+        denied()
+        liveSession()
+        every { users.findForUpdate(7) } returns null
+        denied()
+        verify(exactly = 0) { repository.save(any()) }
     }
 
     private fun created(serviceKey: Boolean = false): Pair<CreatedCredential, ApiCredential> {

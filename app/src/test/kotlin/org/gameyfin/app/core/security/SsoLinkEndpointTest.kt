@@ -2,6 +2,7 @@ package org.gameyfin.app.core.security
 
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.gameyfin.app.config.ConfigProperties
 import org.gameyfin.app.config.ConfigService
 import org.gameyfin.app.users.entities.User
@@ -18,6 +19,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository
 import org.springframework.security.oauth2.core.AuthorizationGrantType
+import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import java.util.Optional
 import kotlin.test.*
 
@@ -30,8 +32,9 @@ class SsoLinkEndpointTest {
     private val response = MockHttpServletResponse()
     private val endpoint = SsoLinkEndpoint(security, config, users, passwords, request, response)
 
+    private val user = User(7, "alice", "hash", email = null, enabled = true)
+
     init {
-        val user = User(7, "alice", "hash", email = null, enabled = true)
         val principal = org.springframework.security.core.userdetails.User("alice", "hash", emptyList())
         SecurityContextHolder.getContext().authentication = LiveUserAuthentication(
             UsernamePasswordAuthenticationToken.authenticated(principal, null, emptyList()),
@@ -43,6 +46,46 @@ class SsoLinkEndpointTest {
 
     @AfterEach
     fun cleanup() = SecurityContextHolder.clearContext()
+
+    @Test
+    fun `disabled SSO and missing or revoked sessions cannot start linking`() {
+        every { config.get(ConfigProperties.SSO.OIDC.Enabled) } returns false
+        assertNull(endpoint.start("password"))
+        every { config.get(ConfigProperties.SSO.OIDC.Enabled) } returns true
+        val context = SecurityContextHolder.getContext()
+        (context.authentication as LiveUserAuthentication).refresh(null)
+        assertNull(endpoint.start("password"))
+        context.authentication = null
+        assertNull(endpoint.start("password"))
+        verify(exactly = 0) { users.findById(any()) }
+    }
+
+    @Test
+    fun `an SSO principal cannot start a local account link`() {
+        SecurityContextHolder.getContext().authentication = LiveUserAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated(mockk<OidcUser>(), null, emptyList()),
+            user.toExtendedUserInfoDto(), mockk()
+        )
+        assertNull(endpoint.start("password"))
+        verify(exactly = 0) { users.findById(any()) }
+    }
+
+    @Test
+    fun `linking requires a nonblank password and an eligible local account`() {
+        assertNull(endpoint.start("  "))
+        user.oidcProviderId = "already-linked"
+        assertNull(endpoint.start("password"))
+        user.oidcProviderId = null
+        user.enabled = false
+        assertNull(endpoint.start("password"))
+        user.enabled = true
+        user.password = null
+        assertNull(endpoint.start("password"))
+        every { users.findById(7) } returns Optional.empty()
+        assertNull(endpoint.start("password"))
+        verify(exactly = 0) { passwords.matches(any(), any()) }
+        assertNull(request.getSession(false))
+    }
 
     @Test
     fun `wrong local password never starts authorization`() {

@@ -6,6 +6,7 @@ import org.gameyfin.app.core.Role
 import org.gameyfin.app.core.security.LiveSubscriptionSecurity
 import org.gameyfin.app.core.security.LiveUserAuthentication
 import org.gameyfin.app.core.security.LiveUserSecurityFilter
+import org.gameyfin.app.social.MemberIdentity
 import org.gameyfin.app.users.dto.ExtendedUserInfoDto
 import org.gameyfin.app.users.dto.UserEvent
 import org.gameyfin.app.users.entities.User
@@ -47,6 +48,51 @@ class LiveUserStateTest {
 
     @AfterEach
     fun cleanup() = SecurityContextHolder.clearContext()
+
+    @Test
+    fun `member and session lookups require both issuer and subject`() {
+        val users = mockk<UserRepository>()
+        val member = MemberIdentity(users)
+        val filter = LiveUserSecurityFilter(users, hierarchy)
+        val linked = User(908, "alice", email = null, enabled = true, oidcIssuer = "https://idp", oidcProviderId = "sub")
+        every { users.findByOidcIssuerAndOidcProviderId("https://idp", "sub") } returns linked
+        every { users.findByOidcIssuerAndOidcProviderId("https://other", "sub") } returns null
+
+        fun checkIdentity(issuer: String?, subject: String?, expected: Long?) {
+            val principal = mockk<OidcUser>()
+            every { principal.idToken.getClaimAsString("iss") } returns issuer
+            every { principal.subject } returns subject
+            val auth = UsernamePasswordAuthenticationToken.authenticated(principal, null, emptyList())
+            assertEquals(expected, member.id(auth))
+            val context = SecurityContextHolder.getContext()
+            context.authentication = auth
+            filter.doFilter(MockHttpServletRequest(), MockHttpServletResponse()) { _, _ -> }
+            if (expected == null) assertNull(context.authentication)
+            else assertEquals(expected, assertIs<LiveUserAuthentication>(context.authentication).userId)
+        }
+
+        checkIdentity("https://idp", "sub", 908)
+        checkIdentity("https://other", "sub", null)
+        checkIdentity(null, "sub", null)
+        checkIdentity(" ", "sub", null)
+        checkIdentity("https://idp", null, null)
+        checkIdentity("https://idp", "", null)
+    }
+
+    @Test
+    fun `local sessions cannot resolve missing or SSO-only accounts`() {
+        val users = mockk<UserRepository>()
+        val filter = LiveUserSecurityFilter(users, hierarchy)
+        every { users.findByUsername("missing") } returns null
+        every { users.findByUsername("alice") } returns
+            User(909, "alice", email = null, enabled = true, oidcIssuer = "https://idp", oidcProviderId = "sub")
+        for (name in listOf("missing", "alice")) {
+            val context = SecurityContextHolder.getContext()
+            context.authentication = UsernamePasswordAuthenticationToken.authenticated(name, null, emptyList())
+            filter.doFilter(MockHttpServletRequest(), MockHttpServletResponse()) { _, _ -> }
+            assertNull(context.authentication)
+        }
+    }
 
     @Test
     fun `all sessions observe promotions and demotions without logging in again`() {
