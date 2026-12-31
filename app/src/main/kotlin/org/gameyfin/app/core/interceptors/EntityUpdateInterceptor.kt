@@ -91,6 +91,7 @@ class EntityUpdateInterceptor : Interceptor {
                 "email" -> reconstructed.email = state[i] as? String
                 "id" -> reconstructed.id = state[i] as? Long
                 "password" -> reconstructed.password = state[i] as? String
+                "oidcIssuer" -> reconstructed.oidcIssuer = state[i] as? String
                 "oidcProviderId" -> reconstructed.oidcProviderId = state[i] as? String
                 "emailConfirmed" -> reconstructed.emailConfirmed = state[i] as? Boolean ?: false
                 "enabled" -> reconstructed.enabled = state[i] as? Boolean ?: false

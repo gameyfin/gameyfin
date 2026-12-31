@@ -1,3 +1,4 @@
+import SsoErrorView from "Frontend/views/SsoErrorView";
 import LoginView from "Frontend/views/LoginView";
 import LoginRedirectView from "Frontend/views/LoginRedirectView";
 import MainLayout from "Frontend/views/MainLayout";
@@ -184,6 +185,11 @@ export const {router, routes} = new RouterConfigurationBuilder()
                             ]
                         }
                     ]
+                },
+                {
+                    path: 'login/sso-error',
+                    element: <SsoErrorView/>,
+                    handle: {title: 'SSO sign-in failed'}
                 },
                 {
                     path: 'login',

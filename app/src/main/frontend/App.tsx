@@ -7,6 +7,7 @@ import {AuthProvider, useAuth} from "Frontend/util/auth";
 import {IconContext} from "@phosphor-icons/react";
 import client from "Frontend/generated/connect-client.default";
 import {ErrorHandlingMiddleware} from "Frontend/util/middleware";
+import {isSsoErrorPage} from "Frontend/util/login";
 import {initializeLibraryState} from "Frontend/state/LibraryState";
 import {initializeGameState} from "Frontend/state/GameState";
 import {initializeTaskState, resetTaskState} from "Frontend/state/TaskState";
@@ -64,7 +65,7 @@ function ViewWithAuth() {
     const {pathname} = useLocation();
     const isSetupRoute = pathname === "/setup" || pathname === "/setup/";
     const isInvitationRoute = pathname === "/accept-invitation" || pathname === "/accept-invitation/";
-    const canSynchronize = !isSetupRoute && !isInvitationRoute;
+    const canSynchronize = !isSetupRoute && !isInvitationRoute && !isSsoErrorPage(pathname);
     const canLoadCollections = canSynchronize && !pathname.startsWith("/login");
     const identity = `${auth.state.user?.id ?? "anonymous"}:${[...(auth.state.user?.roles ?? [])].sort().join(",")}`;
 
@@ -75,7 +76,7 @@ function ViewWithAuth() {
     }, [identity, auth.state.initializing, auth.state.loading, canLoadCollections]);
 
     useEffect(() => {
-        // Setup and invitation acceptance must work without protected application data.
+        // Public account flows must work without protected application data.
         if (!canSynchronize || auth.state.initializing || auth.state.loading) return;
 
         // The persistent cache is bound to the user and its roles, so cached data never leaks between users

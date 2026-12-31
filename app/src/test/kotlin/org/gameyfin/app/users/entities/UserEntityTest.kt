@@ -24,6 +24,7 @@ class UserEntityTest {
         preferredUsername: String? = "alice",
         email: String = "alice@example.com"
     ): OidcUser = mockk {
+        every { idToken.getClaimAsString("iss") } returns "https://id.example"
         every { this@mockk.subject } returns subject
         every { this@mockk.preferredUsername } returns preferredUsername
         every { this@mockk.email } returns email
@@ -65,12 +66,13 @@ class UserEntityTest {
     }
 
     @Test
-    fun `two-arg constructor correctly sets email and oidcProviderId regardless of username`() {
+    fun `two-arg constructor sets email, issuer and subject regardless of username`() {
         val oidcUser = oidcUser(subject = "sub-xyz", email = "test@example.com")
 
         val user = User(oidcUser, "any-username")
 
         assertEquals("test@example.com", user.email)
+        assertEquals("https://id.example", user.oidcIssuer)
         assertEquals("sub-xyz", user.oidcProviderId)
     }
 

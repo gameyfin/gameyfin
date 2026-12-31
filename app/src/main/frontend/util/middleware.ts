@@ -1,6 +1,6 @@
 import {Middleware, MiddlewareContext, MiddlewareNext} from '@vaadin/hilla-frontend';
 import {toast} from "@heroui/react";
-import {redirectToLogin} from "Frontend/util/login";
+import {isSsoErrorPage, redirectToLogin} from "Frontend/util/login";
 
 export const ErrorHandlingMiddleware: Middleware = async function (
     context: MiddlewareContext,
@@ -17,7 +17,9 @@ export const ErrorHandlingMiddleware: Middleware = async function (
 
         // Session expired: redirect to the login page (or the SSO provider if SSO is enabled)
         if (originalResponse.status == 401 || (originalResponse.status == 403 && !(await isJson(response)))) {
-            if (!["/login", "/login/", "/setup", "/setup/", "/loginredirect"].includes(window.location.pathname)) {
+            const {pathname} = window.location;
+            // A late response after a rejected link must not start a fresh provider login.
+            if (!isSsoErrorPage(pathname) && !["/login", "/login/", "/setup", "/setup/", "/loginredirect"].includes(pathname)) {
                 redirectToLogin();
             }
             return originalResponse;

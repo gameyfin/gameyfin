@@ -18,6 +18,7 @@ class LiveUserAuthentication(
     private val hierarchy: RoleHierarchy
 ) : Authentication {
     val userId = user.id
+    val managedBySsoAtLogin = user.managedBySso
     val sessionPrincipal: Any? get() = original.principal
 
     @Volatile
@@ -31,7 +32,7 @@ class LiveUserAuthentication(
     }
 
     fun refresh(user: ExtendedUserInfoDto?) {
-        if (user?.enabled != true) revoked = true
+        if (user?.enabled != true || user.managedBySso != managedBySsoAtLogin) revoked = true
         current = user
     }
 

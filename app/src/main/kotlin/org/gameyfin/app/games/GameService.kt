@@ -477,7 +477,8 @@ class GameService(
         is UserDetails -> userService.getByUsernameNonNull(userDetails.username)
         is OidcUser -> {
             val subject = userDetails.subject ?: error("OidcUser has no subject claim")
-            userService.findByOidcProviderId(subject)
+            val issuer = requireNotNull(userDetails.idToken.getClaimAsString("iss"))
+            userService.findByOidcIssuerAndOidcProviderId(issuer, subject)
                 ?: throw UsernameNotFoundException("Unknown OIDC user with provider ID '$subject'")
         }
 
