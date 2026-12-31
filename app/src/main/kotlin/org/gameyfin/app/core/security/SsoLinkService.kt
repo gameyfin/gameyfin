@@ -8,6 +8,7 @@ import org.gameyfin.app.config.MatchUsersBy
 import org.gameyfin.app.core.Role
 import org.gameyfin.app.core.token.TokenRepository
 import org.gameyfin.app.core.token.TokenType
+import org.gameyfin.app.users.entities.User
 import org.gameyfin.app.users.persistence.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -29,14 +30,8 @@ class SsoLinkService(
         if (!user.enabled || user.oidcProviderId != null) return false
         if (pending != null) {
             if (pending.userId != userId || pending.passwordHash != user.password || pending.expired) return false
-        } else {
-            // Recheck the match under the row lock in case the profile changed during sign-in.
-            if (config.get(ConfigProperties.SSO.OIDC.AutomaticLinking) != true) return false
-            when (config.get(ConfigProperties.SSO.OIDC.MatchExistingUsersBy)) {
-                MatchUsersBy.username -> if (username != user.username) return false
-                MatchUsersBy.email -> if (email == null || email != user.email) return false
-                null -> return false
-            }
+        } else if (!matchesAutomaticLink(user, username, email)) {
+            return false
         }
 
         if (users.findByOidcIssuerAndOidcProviderId(issuer, subject) != null ||
@@ -59,5 +54,15 @@ class SsoLinkService(
         }
         user.roles = roles
         return true
+    }
+
+    // Recheck the match under the row lock in case the profile changed during sign-in.
+    private fun matchesAutomaticLink(user: User, username: String, email: String?): Boolean {
+        if (config.get(ConfigProperties.SSO.OIDC.AutomaticLinking) != true) return false
+        return when (config.get(ConfigProperties.SSO.OIDC.MatchExistingUsersBy)) {
+            MatchUsersBy.username -> username == user.username
+            MatchUsersBy.email -> email != null && email == user.email
+            null -> false
+        }
     }
 }

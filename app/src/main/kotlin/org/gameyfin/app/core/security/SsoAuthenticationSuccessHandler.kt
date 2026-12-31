@@ -15,6 +15,7 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchy
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyAuthoritiesMapper
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.Authentication
+import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler
@@ -75,42 +76,55 @@ class SsoAuthenticationSuccessHandler(
 
         val grantedAuthorities = roleService.extractGrantedAuthorities(oidcUser.authorities)
         val roles = roleService.authoritiesToRoles(grantedAuthorities).ifEmpty { listOf(Role.USER) }
-        if (pending != null) {
-            if (pending.state != request.getParameter("state") || pending.expired) {
-                return rejectSignIn(request, response, "invalid-request")
+        when {
+            pending != null -> when {
+                pending.state != request.getParameter("state") || pending.expired ->
+                    return rejectSignIn(request, response, "invalid-request")
+                matchedUser != null ->
+                    return rejectSignIn(request, response, "already-linked")
+                !links.link(pending.userId, pending, issuer, subject, resolvedUsername, email, roles) ->
+                    return rejectSignIn(request, response, "link-failed")
             }
-            if (matchedUser != null) {
-                return rejectSignIn(request, response, "already-linked")
-            }
-            if (!links.link(pending.userId, pending, issuer, subject, resolvedUsername, email, roles)) {
-                return rejectSignIn(request, response, "link-failed")
-            }
-        } else if (matchedUser != null) {
-            matchedUser.username = resolvedUsername
-            if (email != null) {
-                matchedUser.email = email
-                matchedUser.emailConfirmed = true
-            }
-            matchedUser.roles = roles
-            userService.registerOrUpdateUser(matchedUser)
-        } else {
-            val byName = userService.getByUsername(resolvedUsername)
-            val byEmail = email?.let(userService::getByEmail)
-            val candidate = when (config.get(ConfigProperties.SSO.OIDC.MatchExistingUsersBy)) {
-                MatchUsersBy.username -> byName
-                MatchUsersBy.email -> byEmail
-                else -> error("Unknown 'match users by' configuration")
-            }
-            if (byName == null && byEmail == null) {
-                userService.registerOrUpdateUser(User(oidcUser, resolvedUsername, email).apply { this.roles = roles })
-            } else if (config.get(ConfigProperties.SSO.OIDC.AutomaticLinking) != true ||
-                candidate == null || candidate.oidcProviderId != null ||
-                !links.link(candidate.id!!, null, issuer, subject, resolvedUsername, email, roles)
-            ) {
+            matchedUser != null -> updateLinkedUser(matchedUser, resolvedUsername, email, roles)
+            !registerOrLink(oidcUser, issuer, subject, resolvedUsername, email, roles) ->
                 return rejectSignIn(request, response, "account-conflict")
-            }
         }
 
+        updateSecurityContext(authentication, grantedAuthorities)
+        // Share the onboarding and validated-destination decision with local login.
+        response.sendRedirect("/login/success")
+    }
+
+    private fun updateLinkedUser(user: User, username: String, email: String?, roles: List<Role>) {
+        user.username = username
+        if (email != null) {
+            user.email = email
+            user.emailConfirmed = true
+        }
+        user.roles = roles
+        userService.registerOrUpdateUser(user)
+    }
+
+    private fun registerOrLink(
+        oidcUser: OidcUser, issuer: String, subject: String, username: String, email: String?, roles: List<Role>
+    ): Boolean {
+        val byName = userService.getByUsername(username)
+        val byEmail = email?.let(userService::getByEmail)
+        val candidate = when (config.get(ConfigProperties.SSO.OIDC.MatchExistingUsersBy)) {
+            MatchUsersBy.username -> byName
+            MatchUsersBy.email -> byEmail
+            else -> error("Unknown 'match users by' configuration")
+        }
+        if (byName == null && byEmail == null) {
+            userService.registerOrUpdateUser(User(oidcUser, username, email).apply { this.roles = roles })
+            return true
+        }
+        if (config.get(ConfigProperties.SSO.OIDC.AutomaticLinking) != true) return false
+        if (candidate == null || candidate.oidcProviderId != null) return false
+        return links.link(candidate.id!!, null, issuer, subject, username, email, roles)
+    }
+
+    private fun updateSecurityContext(authentication: Authentication, grantedAuthorities: Collection<GrantedAuthority>) {
         // Update SecurityContext with expanded authorities through RoleHierarchy
         val mappedAuthorities = authoritiesMapper.mapAuthorities(grantedAuthorities)
 
@@ -121,9 +135,6 @@ class SsoAuthenticationSuccessHandler(
             val newAuth = UsernamePasswordAuthenticationToken(authPrincipal, authCredentials, mappedAuthorities)
             SecurityContextHolder.getContext().authentication = newAuth
         }
-
-        // Share the onboarding and validated-destination decision with local login.
-        response.sendRedirect("/login/success")
     }
 
     private fun rejectSignIn(request: HttpServletRequest, response: HttpServletResponse, reason: String) {
