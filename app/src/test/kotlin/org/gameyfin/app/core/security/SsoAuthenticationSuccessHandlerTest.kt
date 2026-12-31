@@ -29,6 +29,7 @@ class SsoAuthenticationSuccessHandlerTest {
     private lateinit var roleService: RoleService
     private lateinit var config: ConfigService
     private lateinit var roleHierarchy: RoleHierarchy
+    private val links = mockk<SsoLinkService>()
     private lateinit var handler: SsoAuthenticationSuccessHandler
 
     private lateinit var request: HttpServletRequest
@@ -43,7 +44,10 @@ class SsoAuthenticationSuccessHandlerTest {
         config = mockk()
         roleHierarchy = mockk(relaxed = true)
 
-        handler = SsoAuthenticationSuccessHandler(userService, roleService, config, roleHierarchy)
+        handler = SsoAuthenticationSuccessHandler(userService, roleService, config, roleHierarchy, links)
+        every { userService.getByEmail(any()) } returns null
+        every { userService.getByUsername(any()) } returns null
+        every { config.get(ConfigProperties.SSO.OIDC.AutomaticLinking) } returns false
 
         request = mockk()
         val session = MockHttpSession()
@@ -78,6 +82,7 @@ class SsoAuthenticationSuccessHandlerTest {
         email: String = "alice@example.com",
         extraClaims: Map<String, String?> = emptyMap()
     ): OidcUser = mockk {
+        every { idToken.getClaimAsString("iss") } returns "https://idp"
         every { this@mockk.subject } returns subject
         every { getClaim<String>("preferred_username") } returns preferredUsername
         every { getClaim<String>("name") } returns null
@@ -92,6 +97,7 @@ class SsoAuthenticationSuccessHandlerTest {
     @Test
     fun `uses configured username attribute when claim is present`() {
         val oidcUser = mockk<OidcUser> {
+            every { idToken.getClaimAsString("iss") } returns "https://idp"
             every { subject } returns "sub-1"
             every { getClaim<String>("upn") } returns "alice@corp"
             every { getClaim<String>("preferred_username") } returns "fallback"
@@ -106,7 +112,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId("sub-1") } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-1") } returns null
         every { userService.getByUsername("alice@corp") } returns null
         val savedSlot = slot<User>()
         every { userService.registerOrUpdateUser(capture(savedSlot)) } returns mockk(relaxed = true)
@@ -119,6 +125,7 @@ class SsoAuthenticationSuccessHandlerTest {
     @Test
     fun `falls back to preferred_username when configured attribute is absent`() {
         val oidcUser = mockk<OidcUser> {
+            every { idToken.getClaimAsString("iss") } returns "https://idp"
             every { subject } returns "sub-2"
             every { getClaim<String>("upn") } returns null
             every { getClaim<String>("preferred_username") } returns "alice"
@@ -133,7 +140,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId("sub-2") } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-2") } returns null
         every { userService.getByUsername("alice") } returns null
         val savedSlot = slot<User>()
         every { userService.registerOrUpdateUser(capture(savedSlot)) } returns mockk(relaxed = true)
@@ -146,6 +153,7 @@ class SsoAuthenticationSuccessHandlerTest {
     @Test
     fun `falls back to sub when all claims are absent`() {
         val oidcUser = mockk<OidcUser> {
+            every { idToken.getClaimAsString("iss") } returns "https://idp"
             every { subject } returns "sub-99"
             every { getClaim<String>(any()) } returns null
             every { authorities } returns emptyList()
@@ -157,7 +165,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId("sub-99") } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-99") } returns null
         every { userService.getByUsername("sub-99") } returns null
         val savedSlot = slot<User>()
         every { userService.registerOrUpdateUser(capture(savedSlot)) } returns mockk(relaxed = true)
@@ -176,7 +184,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId("sub-1") } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-1") } returns null
         every { userService.getByUsername("alice") } returns null
         val savedSlot = slot<User>()
         every { userService.registerOrUpdateUser(capture(savedSlot)) } returns mockk(relaxed = true)
@@ -197,7 +205,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId("sub-new") } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-new") } returns null
         every { userService.getByUsername("newuser") } returns null
         val savedSlot = slot<User>()
         every { userService.registerOrUpdateUser(capture(savedSlot)) } returns mockk(relaxed = true)
@@ -207,6 +215,7 @@ class SsoAuthenticationSuccessHandlerTest {
         verify(exactly = 1) { userService.registerOrUpdateUser(any()) }
         assertEquals("newuser", savedSlot.captured.username)
         assertEquals("sub-new", savedSlot.captured.oidcProviderId)
+        assertEquals("https://idp", savedSlot.captured.oidcIssuer)
     }
 
     @Test
@@ -218,7 +227,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId("sub-new2") } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-new2") } returns null
         every { userService.getByEmail("new@example.com") } returns null
         val savedSlot = slot<User>()
         every { userService.registerOrUpdateUser(capture(savedSlot)) } returns mockk(relaxed = true)
@@ -247,7 +256,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId("sub-existing") } returns existingUser
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-existing") } returns existingUser
         every { userService.registerOrUpdateUser(existingUser) } returns mockk(relaxed = true)
 
         handler.onAuthenticationSuccess(request, response, authentication)
@@ -273,14 +282,15 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId("sub-link") } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-link") } returns null
         every { userService.getByUsername("existinguser") } returns existingUser
-        every { userService.registerOrUpdateUser(existingUser) } returns mockk(relaxed = true)
+        every { config.get(ConfigProperties.SSO.OIDC.AutomaticLinking) } returns true
+        val subject = oidcUser.subject!!
+        every { links.link(existingUser.id!!, null, "https://idp", subject, any(), any(), any()) } returns true
 
         handler.onAuthenticationSuccess(request, response, authentication)
 
-        assertEquals("sub-link", existingUser.oidcProviderId)
-        assertEquals("existinguser", existingUser.username)
+        verify { links.link(existingUser.id!!, null, "https://idp", subject, any(), any(), any()) }
     }
 
     @Test
@@ -299,15 +309,15 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId("sub-email-link") } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-email-link") } returns null
         every { userService.getByEmail("matched@example.com") } returns existingUser
-        every { userService.registerOrUpdateUser(existingUser) } returns mockk(relaxed = true)
+        every { config.get(ConfigProperties.SSO.OIDC.AutomaticLinking) } returns true
+        val subject = oidcUser.subject!!
+        every { links.link(existingUser.id!!, null, "https://idp", subject, any(), any(), any()) } returns true
 
         handler.onAuthenticationSuccess(request, response, authentication)
 
-        // Username should be updated to the resolved username from SSO
-        assertEquals("renamed", existingUser.username)
-        assertEquals("sub-email-link", existingUser.oidcProviderId)
+        verify { links.link(existingUser.id!!, null, "https://idp", subject, any(), any(), any()) }
     }
 
     // ── Role assignment ───────────────────────────────────────────────────────
@@ -321,7 +331,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId(any()) } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", any()) } returns null
         every { userService.getByUsername(any()) } returns null
         every { roleService.extractGrantedAuthorities(any()) } returns emptyList()
         every { roleService.authoritiesToRoles(any()) } returns emptyList() // empty → should default to USER
@@ -343,7 +353,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId(any()) } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", any()) } returns null
         every { userService.getByUsername(any()) } returns null
         val adminAuthority = SimpleGrantedAuthority(Role.Names.ADMIN)
         every { roleService.extractGrantedAuthorities(any()) } returns listOf(adminAuthority)
@@ -369,7 +379,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.credentials } returns null
         every { request.getParameter("continue") } returns null
 
-        every { userService.findByOidcProviderId(any()) } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", any()) } returns null
         every { userService.getByUsername(any()) } returns null
         every { userService.registerOrUpdateUser(any()) } returns mockk(relaxed = true)
 
@@ -388,7 +398,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.credentials } returns null
         LoginReturnUrl.save(request, "/collection/games")
 
-        every { userService.findByOidcProviderId(any()) } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", any()) } returns null
         every { userService.getByUsername(any()) } returns null
         every { userService.registerOrUpdateUser(any()) } returns mockk(relaxed = true)
 
@@ -408,7 +418,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.credentials } returns null
         every { request.getParameter("continue") } returns "https://evil.example.com"
 
-        every { userService.findByOidcProviderId(any()) } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", any()) } returns null
         every { userService.getByUsername(any()) } returns null
         every { userService.registerOrUpdateUser(any()) } returns mockk(relaxed = true)
 
@@ -428,7 +438,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser
         every { authentication.credentials } returns null
 
-        every { userService.findByOidcProviderId(any()) } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", any()) } returns null
 
         assertThrows<IllegalStateException> {
             handler.onAuthenticationSuccess(request, response, authentication)
@@ -438,6 +448,7 @@ class SsoAuthenticationSuccessHandlerTest {
     // ── Additional error / branch coverage ────────────────────────────────────
 
     private fun userWithoutEmail(subject: String? = "sub-1"): OidcUser = mockk {
+        every { idToken.getClaimAsString("iss") } returns "https://idp"
         every { this@mockk.subject } returns subject
         every { getClaim<String>("preferred_username") } returns "alice"
         every { getClaim<String>("name") } returns null
@@ -447,13 +458,12 @@ class SsoAuthenticationSuccessHandlerTest {
     }
 
     @Test
-    fun `throws when OIDC user has no subject`() {
+    fun `rejects OIDC user without a subject`() {
         every { config.get(ConfigProperties.SSO.OIDC.UsernameClaim) } returns "preferred_username"
         every { authentication.principal } returns userWithoutEmail(subject = null)
 
-        assertThrows<IllegalStateException> {
-            handler.onAuthenticationSuccess(request, response, authentication)
-        }
+        handler.onAuthenticationSuccess(request, response, authentication)
+        verify { response.sendRedirect("/login/sso-error?reason=missing-identity") }
     }
 
     @Test
@@ -461,11 +471,11 @@ class SsoAuthenticationSuccessHandlerTest {
         every { config.get(ConfigProperties.SSO.OIDC.UsernameClaim) } returns "preferred_username"
         every { userService.emailRequired } returns true
         every { authentication.principal } returns userWithoutEmail()
-        every { userService.findByOidcProviderId(any()) } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", any()) } returns null
 
         handler.onAuthenticationSuccess(request, response, authentication)
 
-        verify { response.sendError(HttpServletResponse.SC_FORBIDDEN, "OIDC user has no email claim") }
+        verify { response.sendRedirect("/login/sso-error?reason=missing-email") }
         verify(exactly = 0) { userService.registerOrUpdateUser(any()) }
     }
 
@@ -476,7 +486,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { userService.emailRequired } returns false
         every { authentication.principal } returns userWithoutEmail()
         every { authentication.credentials } returns null
-        every { userService.findByOidcProviderId(any()) } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", any()) } returns null
         val saved = slot<User>()
         every { userService.registerOrUpdateUser(capture(saved)) } answers { firstArg() }
 
@@ -494,7 +504,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns userWithoutEmail()
         every { authentication.credentials } returns null
         val linked = User(username = "alice", email = null, oidcProviderId = "sub-1")
-        every { userService.findByOidcProviderId("sub-1") } returns linked
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-1") } returns linked
         every { userService.registerOrUpdateUser(linked) } returns linked
 
         handler.onAuthenticationSuccess(request, response, authentication)
@@ -515,7 +525,7 @@ class SsoAuthenticationSuccessHandlerTest {
         every { config.get(ConfigProperties.SSO.OIDC.MatchExistingUsersBy) } returns MatchUsersBy.username
         every { authentication.principal } returns oidcUser()
         every { authentication.credentials } returns "credentials"
-        every { userService.findByOidcProviderId(any()) } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", any()) } returns null
         every { userService.getByUsername(any()) } returns null
         every { userService.registerOrUpdateUser(any()) } returns mockk(relaxed = true)
 
@@ -531,12 +541,101 @@ class SsoAuthenticationSuccessHandlerTest {
         every { authentication.principal } returns oidcUser()
         every { authentication.credentials } returns null
         every { request.getParameter("continue") } returns "  "
-        every { userService.findByOidcProviderId(any()) } returns null
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", any()) } returns null
         every { userService.getByUsername(any()) } returns null
         every { userService.registerOrUpdateUser(any()) } returns mockk(relaxed = true)
 
         handler.onAuthenticationSuccess(request, response, authentication)
 
         verify { response.sendRedirect("/login/success") }
+    }
+
+    @Test
+    fun `local match cannot inherit SSO roles by default`() {
+        val local = User(7, "alice", "hash", email = "alice@example.com", enabled = true)
+        val principal = oidcUser()
+        every { authentication.principal } returns principal
+        every { config.get(ConfigProperties.SSO.OIDC.UsernameClaim) } returns "preferred_username"
+        every { config.get(ConfigProperties.SSO.OIDC.MatchExistingUsersBy) } returns MatchUsersBy.username
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-1") } returns null
+        every { userService.getByUsername("alice") } returns local
+        every { roleService.authoritiesToRoles(any()) } returns listOf(Role.ADMIN)
+
+        handler.onAuthenticationSuccess(request, response, authentication)
+
+        verify { response.sendRedirect("/login/sso-error?reason=account-conflict") }
+        verify { links wasNot Called }
+        verify(exactly = 0) { userService.registerOrUpdateUser(any()) }
+        assertEquals(null, local.oidcProviderId)
+    }
+
+    @Test
+    fun `profile link is bound to the initiating state`() {
+        val principal = oidcUser()
+        every { authentication.principal } returns principal
+        every { config.get(ConfigProperties.SSO.OIDC.UsernameClaim) } returns "preferred_username"
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-1") } returns null
+        every { request.getParameter("state") } returns "other"
+        request.getSession(true)!!.setAttribute(PendingSsoLink.KEY, PendingSsoLink(7, "hash", "state"))
+        handler.onAuthenticationSuccess(request, response, authentication)
+        verify { response.sendRedirect("/login/sso-error?reason=invalid-request") }
+        verify { links wasNot Called }
+        verify(exactly = 0) { userService.registerOrUpdateUser(any()) }
+    }
+
+    @Test
+    fun `profile link uses authenticated local id even with different provider name`() {
+        val principal = oidcUser()
+        val pending = PendingSsoLink(7, "hash", "state")
+        every { authentication.principal } returns principal
+        every { authentication.credentials } returns null
+        every { config.get(ConfigProperties.SSO.OIDC.UsernameClaim) } returns "preferred_username"
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-1") } returns null
+        every { request.getParameter("state") } returns pending.state
+        val session = request.getSession(true)!!
+        session.setAttribute(PendingSsoLink.KEY, pending)
+        every { links.link(7, pending, "https://idp", "sub-1", "alice", "alice@example.com", listOf(Role.USER)) } returns true
+
+        handler.onAuthenticationSuccess(request, response, authentication)
+
+        assertEquals(null, session.getAttribute(PendingSsoLink.KEY))
+        verify { response.sendRedirect("/login/success") }
+        verify(exactly = 0) { userService.registerOrUpdateUser(any()) }
+    }
+
+    @Test
+    fun `already linked identity clears the session and shows the conflict page`() {
+        val principal = oidcUser()
+        val existing = User(8, "existing", email = null, oidcIssuer = "https://idp", oidcProviderId = "sub-1")
+        every { authentication.principal } returns principal
+        every { config.get(ConfigProperties.SSO.OIDC.UsernameClaim) } returns "preferred_username"
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-1") } returns existing
+        every { request.getParameter("state") } returns "state"
+        val session = request.getSession(true) as MockHttpSession
+        session.setAttribute(PendingSsoLink.KEY, PendingSsoLink(7, "hash", "state"))
+
+        handler.onAuthenticationSuccess(request, response, authentication)
+
+        assertEquals(true, session.isInvalid)
+        verify { response.sendRedirect("/login/sso-error?reason=already-linked") }
+        verify { links wasNot Called }
+        verify(exactly = 0) { userService.registerOrUpdateUser(any()) }
+    }
+
+    @Test
+    fun `automatic linking accepts an unverified provider email`() {
+        val local = User(7, "alice", "hash", email = "alice@example.com", emailConfirmed = true, enabled = true)
+        val principal = oidcUser()
+        every { principal.emailVerified } returns false
+        every { authentication.principal } returns principal
+        every { config.get(ConfigProperties.SSO.OIDC.UsernameClaim) } returns "preferred_username"
+        every { config.get(ConfigProperties.SSO.OIDC.MatchExistingUsersBy) } returns MatchUsersBy.email
+        every { config.get(ConfigProperties.SSO.OIDC.AutomaticLinking) } returns true
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "sub-1") } returns null
+        every { userService.getByEmail("alice@example.com") } returns local
+        every { authentication.credentials } returns null
+        every { links.link(7, null, "https://idp", "sub-1", "alice", "alice@example.com", any()) } returns true
+        handler.onAuthenticationSuccess(request, response, authentication)
+        verify { links.link(7, null, "https://idp", "sub-1", "alice", "alice@example.com", any()) }
     }
 }

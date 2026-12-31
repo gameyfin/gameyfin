@@ -10,10 +10,12 @@ import org.gameyfin.app.users.RoleService
 import org.gameyfin.app.users.UserService
 import org.gameyfin.app.users.entities.User
 import org.gameyfin.app.users.parseEmailAddress
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyAuthoritiesMapper
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.Authentication
+import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler
@@ -25,6 +27,7 @@ class SsoAuthenticationSuccessHandler(
     private val roleService: RoleService,
     private val config: ConfigService,
     roleHierarchy: RoleHierarchy,
+    private val links: SsoLinkService,
 ) : AuthenticationSuccessHandler {
 
     private val authoritiesMapper = RoleHierarchyAuthoritiesMapper(roleHierarchy)
@@ -34,62 +37,94 @@ class SsoAuthenticationSuccessHandler(
         response: HttpServletResponse,
         authentication: Authentication
     ) {
+        try {
+            completeSignIn(request, response, authentication)
+        } catch (_: DataIntegrityViolationException) {
+            rejectSignIn(request, response, "account-conflict")
+        } catch (failure: Exception) {
+            // Spring saves the OAuth session before invoking this handler.
+            clearSession(request)
+            throw failure
+        }
+    }
+
+    private fun completeSignIn(
+        request: HttpServletRequest, response: HttpServletResponse, authentication: Authentication
+    ) {
         val oidcUser = authentication.principal as OidcUser
 
-        // Resolve the username using the configured claim with automatic fallback
-        val usernameAttributeName = config.get(ConfigProperties.SSO.OIDC.UsernameClaim) ?: "preferred_username"
-        val resolvedUsername = oidcUser.resolvedUsername(usernameAttributeName)
+        val issuer = oidcUser.idToken.getClaimAsString("iss")
+        val subject = oidcUser.subject
+        if (issuer.isNullOrBlank() || subject.isNullOrBlank()) return rejectSignIn(request, response, "missing-identity")
 
-        // Check if user is already registered via SSO
-        val subject = oidcUser.subject ?: error("OIDC user has no subject claim")
-        var matchedUser = userService.findByOidcProviderId(subject)
+        val usernameClaim = config.get(ConfigProperties.SSO.OIDC.UsernameClaim) ?: "preferred_username"
+        val resolvedUsername = oidcUser.resolvedUsername(usernameClaim)
+        val session = request.getSession(false)
+        val pending = session?.getAttribute(PendingSsoLink.KEY) as? PendingSsoLink
+        session?.removeAttribute(PendingSsoLink.KEY)
+        val matchedUser = userService.findByOidcIssuerAndOidcProviderId(issuer, subject)
         val email = try {
             parseEmailAddress(oidcUser.email)
         } catch (_: IllegalArgumentException) {
-            rejectSignIn(request, response, "Invalid OIDC email claim")
+            rejectSignIn(request, response, "invalid-email")
             return
         }
         if (matchedUser == null && email == null && userService.emailRequired) {
-            rejectSignIn(request, response, "OIDC user has no email claim")
+            rejectSignIn(request, response, "missing-email")
             return
         }
-
-        // If user is not registered via SSO, check if user is already registered by username or email
-        // This is meant to map existing users to SSO users
-        if (matchedUser == null) {
-            matchedUser = when (config.get(ConfigProperties.SSO.OIDC.MatchExistingUsersBy)) {
-                MatchUsersBy.username -> userService.getByUsername(resolvedUsername)
-                MatchUsersBy.email -> email?.let(userService::getByEmail)
-
-                else -> error("Unknown 'match users by' configuration")
-            }
-        }
-
-        if (matchedUser?.oidcProviderId?.let { it != subject } == true) {
-            rejectSignIn(request, response, "Account is already linked to an OIDC identity")
-            return
-        }
-
-        // User could not be found in the database
-        if (matchedUser == null) {
-            // Register as new user
-            matchedUser = User(oidcUser, resolvedUsername, email)
-        } else {
-            // Update user with new SSO data
-            matchedUser.username = resolvedUsername
-            if (email != null) {
-                matchedUser.email = email
-                matchedUser.emailConfirmed = true
-            }
-            matchedUser.oidcProviderId = subject
-        }
-
 
         val grantedAuthorities = roleService.extractGrantedAuthorities(oidcUser.authorities)
         val roles = roleService.authoritiesToRoles(grantedAuthorities).ifEmpty { listOf(Role.USER) }
-        matchedUser.roles = roles
-        userService.registerOrUpdateUser(matchedUser)
+        when {
+            pending != null -> when {
+                pending.state != request.getParameter("state") || pending.expired ->
+                    return rejectSignIn(request, response, "invalid-request")
+                matchedUser != null ->
+                    return rejectSignIn(request, response, "already-linked")
+                !links.link(pending.userId, pending, issuer, subject, resolvedUsername, email, roles) ->
+                    return rejectSignIn(request, response, "link-failed")
+            }
+            matchedUser != null -> updateLinkedUser(matchedUser, resolvedUsername, email, roles)
+            !registerOrLink(oidcUser, issuer, subject, resolvedUsername, email, roles) ->
+                return rejectSignIn(request, response, "account-conflict")
+        }
 
+        updateSecurityContext(authentication, grantedAuthorities)
+        // Share the onboarding and validated-destination decision with local login.
+        response.sendRedirect("/login/success")
+    }
+
+    private fun updateLinkedUser(user: User, username: String, email: String?, roles: List<Role>) {
+        user.username = username
+        if (email != null) {
+            user.email = email
+            user.emailConfirmed = true
+        }
+        user.roles = roles
+        userService.registerOrUpdateUser(user)
+    }
+
+    private fun registerOrLink(
+        oidcUser: OidcUser, issuer: String, subject: String, username: String, email: String?, roles: List<Role>
+    ): Boolean {
+        val byName = userService.getByUsername(username)
+        val byEmail = email?.let(userService::getByEmail)
+        val candidate = when (config.get(ConfigProperties.SSO.OIDC.MatchExistingUsersBy)) {
+            MatchUsersBy.username -> byName
+            MatchUsersBy.email -> byEmail
+            else -> error("Unknown 'match users by' configuration")
+        }
+        if (byName == null && byEmail == null) {
+            userService.registerOrUpdateUser(User(oidcUser, username, email).apply { this.roles = roles })
+            return true
+        }
+        if (config.get(ConfigProperties.SSO.OIDC.AutomaticLinking) != true) return false
+        if (candidate == null || candidate.oidcProviderId != null) return false
+        return links.link(candidate.id!!, null, issuer, subject, username, email, roles)
+    }
+
+    private fun updateSecurityContext(authentication: Authentication, grantedAuthorities: Collection<GrantedAuthority>) {
         // Update SecurityContext with expanded authorities through RoleHierarchy
         val mappedAuthorities = authoritiesMapper.mapAuthorities(grantedAuthorities)
 
@@ -100,15 +135,15 @@ class SsoAuthenticationSuccessHandler(
             val newAuth = UsernamePasswordAuthenticationToken(authPrincipal, authCredentials, mappedAuthorities)
             SecurityContextHolder.getContext().authentication = newAuth
         }
-
-        // Share the onboarding and validated-destination decision with local login.
-        response.sendRedirect("/login/success")
-        return
     }
 
-    private fun rejectSignIn(request: HttpServletRequest, response: HttpServletResponse, message: String) {
+    private fun rejectSignIn(request: HttpServletRequest, response: HttpServletResponse, reason: String) {
+        clearSession(request)
+        response.sendRedirect("/login/sso-error?reason=$reason")
+    }
+
+    private fun clearSession(request: HttpServletRequest) {
         SecurityContextHolder.clearContext()
         request.getSession(false)?.invalidate()
-        response.sendError(HttpServletResponse.SC_FORBIDDEN, message)
     }
 }

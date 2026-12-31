@@ -1278,3 +1278,24 @@ databaseChangeLog:
   - include:
       file: db.changelog-2.8.0.yaml
       relativeToChangelogFile: true
+  - changeSet:
+      id: oidc-issuer-subject
+      author: gameyfin
+      changes:
+        - addColumn:
+            tableName: USERS
+            columns:
+              - column:
+                  name: OIDC_ISSUER
+                  type: varchar(1024)
+        - update:
+            tableName: USERS
+            columns:
+              - column:
+                  name: OIDC_ISSUER
+                  value: pending-migration
+            where: OIDC_PROVIDER_ID IS NOT NULL
+        - addUniqueConstraint:
+            tableName: USERS
+            columnNames: OIDC_ISSUER, OIDC_PROVIDER_ID
+            constraintName: UK_USERS_OIDC_IDENTITY

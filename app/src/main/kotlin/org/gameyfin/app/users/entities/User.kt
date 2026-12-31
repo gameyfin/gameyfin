@@ -9,7 +9,7 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser
 
 
 @Entity
-@Table(name = "users")
+@Table(name = "users", uniqueConstraints = [UniqueConstraint(columnNames = ["oidc_issuer", "oidc_provider_id"])])
 @EntityListeners(UserEntityListener::class)
 class User(
     @Id
@@ -37,7 +37,10 @@ class User(
 
     @ElementCollection(targetClass = Role::class, fetch = FetchType.EAGER)
     @Enumerated(EnumType.STRING)
-    var roles: List<Role> = emptyList()
+    var roles: List<Role> = emptyList(),
+
+    @Column(length = 1024)
+    var oidcIssuer: String? = null
 ) {
 
     constructor(
@@ -49,6 +52,7 @@ class User(
         email = email,
         emailConfirmed = email != null,
         enabled = true,
+        oidcIssuer = oidcUser.idToken.getClaimAsString("iss"),
         oidcProviderId = oidcUser.subject
     )
 }

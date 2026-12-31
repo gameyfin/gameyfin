@@ -4,6 +4,7 @@ import org.gameyfin.app.api.security.ApiAuthentication
 import org.gameyfin.app.core.security.LiveUserAuthentication
 import org.gameyfin.app.core.security.getCurrentAuth
 import org.gameyfin.app.users.persistence.UserRepository
+import org.gameyfin.app.users.persistence.findByOidcUser
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl
 import org.springframework.security.core.Authentication
@@ -19,7 +20,7 @@ class MemberIdentity(private val users: UserRepository) {
             is ApiAuthentication -> auth.actor.userId
             else -> {
                 val principal = auth.principal
-                if (principal is OidcUser) principal.subject?.let(users::findByOidcProviderId)?.id
+                if (principal is OidcUser) users.findByOidcUser(principal)?.id
                 else users.findByUsername(auth.name)?.id
             }
         }

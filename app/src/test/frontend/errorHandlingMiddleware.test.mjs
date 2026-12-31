@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import {runInNewContext} from "node:vm";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 
 function fixture(pathname = "/") {
     const toasts = [];
@@ -33,6 +33,20 @@ test("401 responses produce no toast and retain the login redirect", async () =>
         assert.deepEqual(f.toasts, []);
         assert.equal(f.window.location.href, pathname === "/" ? "/loginredirect?continue=%2F" : pathname);
         assert.deepEqual(await response.json(), {message: "Login required"});
+    }
+});
+
+test("failed account linking stays on the error page even when protected requests finish late", async () => {
+    for (const pathname of ["/login/sso-error", "/login/sso-error/"]) {
+        const f = fixture(pathname);
+        f.window.location.search = "?reason=already-linked";
+        const url = pathname + f.window.location.search;
+        f.window.location.href = url;
+        for (const status of [401, 403]) {
+            await f.handle(new Response("<html>Sign in</html>", {status}));
+            assert.equal(f.window.location.href, url);
+        }
+        assert.deepEqual(f.toasts, []);
     }
 });
 

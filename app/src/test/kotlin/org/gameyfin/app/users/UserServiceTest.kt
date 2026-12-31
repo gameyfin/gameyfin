@@ -218,20 +218,20 @@ class UserServiceTest {
     }
 
     @Test
-    fun `findByOidcProviderId should return user when found`() {
+    fun `OIDC issuer and subject lookup should return user when found`() {
         val user = mockk<User>()
-        every { userRepository.findByOidcProviderId("oidc123") } returns user
+        every { userRepository.findByOidcIssuerAndOidcProviderId("https://idp", "oidc123") } returns user
 
-        val result = userService.findByOidcProviderId("oidc123")
+        val result = userService.findByOidcIssuerAndOidcProviderId("https://idp", "oidc123")
 
         assertEquals(user, result)
     }
 
     @Test
-    fun `findByOidcProviderId should return null when not found`() {
-        every { userRepository.findByOidcProviderId("nonexistent") } returns null
+    fun `OIDC issuer and subject lookup should return null when not found`() {
+        every { userRepository.findByOidcIssuerAndOidcProviderId("https://idp", "nonexistent") } returns null
 
-        val result = userService.findByOidcProviderId("nonexistent")
+        val result = userService.findByOidcIssuerAndOidcProviderId("https://idp", "nonexistent")
 
         assertNull(result)
     }
@@ -356,6 +356,7 @@ class UserServiceTest {
     @Test
     fun `getUserInfo should handle OIDC user`() {
         val oidcUser = mockk<OidcUser> {
+            every { idToken.getClaimAsString("iss") } returns "https://idp"
             every { subject } returns "oidcuser"
             every { authorities } returns listOf(SimpleGrantedAuthority(Role.Names.USER))
             every { preferredUsername } returns "oidcuser"
@@ -386,7 +387,7 @@ class UserServiceTest {
 
         mockkStatic("org.gameyfin.app.core.security.SecurityUtilsKt")
         every { getCurrentAuth() } returns auth
-        every { userRepository.findByOidcProviderId("oidcuser") } returns user
+        every { userRepository.findByOidcIssuerAndOidcProviderId("https://idp", "oidcuser") } returns user
         every { roleService.extractGrantedAuthorities(oidcUser.authorities) } returns listOf(
             SimpleGrantedAuthority(Role.Names.USER)
         )
@@ -1147,5 +1148,16 @@ class UserServiceTest {
         userService.deleteUser("admin")
 
         verify(exactly = 1) { userRepository.delete(user) }
+    }
+
+    @Test
+    fun `repeated SSO sign-ins preserve local password for direct login`() {
+        val user = User(7, "alice", "stored-hash", email = null, enabled = true,
+            oidcProviderId = "subject", oidcIssuer = "https://idp")
+        every { userRepository.save(user) } returns user
+        every { userRepository.findByUsername("alice") } returns user
+        repeat(2) { userService.registerOrUpdateUser(user) }
+        assertEquals("stored-hash", userService.loadUserByUsername("alice").password)
+        verify(exactly = 0) { passwordEncoder.encode(any()) }
     }
 }

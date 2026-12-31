@@ -1,9 +1,9 @@
 import Section from "Frontend/components/general/Section";
 import Input from "Frontend/components/general/input/Input";
-import {Button, Spinner, toast, Tooltip} from "@heroui/react";
+import {Button, Modal, Spinner, toast, Tooltip} from "@heroui/react";
 import UploadButton from "Frontend/components/general/input/UploadButton";
 import {Form, FormikHelpers, FormikProvider, useFormik} from "formik";
-import {ArrowCounterClockwiseIcon, CheckIcon, InfoIcon, TrashIcon} from "@phosphor-icons/react";
+import {ArrowCounterClockwiseIcon, CheckIcon, InfoIcon, LinkSimpleIcon, TrashIcon} from "@phosphor-icons/react";
 import React, {useEffect, useState} from "react";
 import {useAuth} from "Frontend/util/auth";
 import * as Yup from "yup";
@@ -13,6 +13,7 @@ import {
     MessageEndpoint,
     RecommendationEndpoint,
     RegistrationEndpoint,
+    SsoLinkEndpoint,
     UserEndpoint
 } from "Frontend/generated/endpoints";
 import {SmallInfoField} from "Frontend/components/general/SmallInfoField";
@@ -184,7 +185,7 @@ function ProfileForm({auth}: { auth: ReturnType<typeof useAuth> }) {
                             <Avatar className="size-40 m-4 flex flex-row"/>
                         </div>
                         <div className="flex flex-row gap-2 justify-center">
-                            <UploadButton label="Upload avatar" accept="image/*"
+                            <UploadButton label="Upload avatar" accept="image/png,image/jpeg,image/webp,image/gif"
                                           onFilesSelected={uploadSelectedAvatar}
                                           isPending={uploadingAvatar} isDisabled={auth.state.user?.managedBySso}/>
                             <Tooltip delay={0}>
@@ -244,6 +245,7 @@ function ProfileForm({auth}: { auth: ReturnType<typeof useAuth> }) {
                                autoComplete="new-password" isDisabled={profileFieldsDisabled}/>
                         <Input name="passwordRepeat" label="Repeat password" type="password"
                                autoComplete="new-password" isDisabled={profileFieldsDisabled}/>
+                        {user && !user.managedBySso && <LinkSsoAccount/>}
                         {auth.state.user && <>
                             <Section title="Recommendations"/>
                             <RecommendationSharing
@@ -260,4 +262,72 @@ function ProfileForm({auth}: { auth: ReturnType<typeof useAuth> }) {
             </Form>
         </FormikProvider>
     );
+}
+
+function LinkSsoAccount() {
+    const [enabled, setEnabled] = useState(false);
+    const [open, setOpen] = useState(false);
+    const formik = useFormik({
+        initialValues: {password: ""},
+        onSubmit: async ({password}, {setFieldError}) => {
+            try {
+                const url = await SsoLinkEndpoint.start(password);
+                if (url) window.location.assign(url);
+                else setFieldError("password", "Link failed. Check your local password and try again.");
+            } catch {
+                setFieldError("password", "Could not start SSO. Please try again.");
+            }
+        }
+    });
+    const pending = formik.isSubmitting;
+
+    function changeOpen(next: boolean) {
+        if (!next) formik.resetForm();
+        setOpen(next);
+    }
+
+    useEffect(() => {
+        SsoLinkEndpoint.enabled()
+            .then(setEnabled)
+            .catch(() => setEnabled(false));
+    }, []);
+    if (!enabled) return null;
+
+    return <>
+        <Button type="button" className="self-start" onPress={() => setOpen(true)}>
+            <LinkSimpleIcon aria-hidden="true"/>
+            Link SSO account
+        </Button>
+        <Modal>
+            <Modal.Backdrop isOpen={open} onOpenChange={changeOpen} isDismissable={!pending}
+                            isKeyboardDismissDisabled={pending}>
+                <Modal.Container>
+                    <Modal.Dialog>
+                        <Modal.Header>
+                            <Modal.Heading>Link SSO account</Modal.Heading>
+                        </Modal.Header>
+                        <FormikProvider value={formik}>
+                            <Form>
+                                <Modal.Body>
+                                    <p>Confirm your Gameyfin password, then sign in with your SSO provider.</p>
+                                    <p>Linking ends existing sessions and revokes your personal API tokens.</p>
+                                    <p>Your username will sync with SSO. Use that username and your local password
+                                        at <code>/login?direct=1</code> if SSO is unavailable.</p>
+                                    <Input name="password" label="Current Gameyfin password" type="password"
+                                           autoComplete="current-password" variant="secondary" autoFocus
+                                           isRequired isDisabled={pending}
+                                           className="mt-4"/>
+                                </Modal.Body>
+                                <Modal.Footer>
+                                    <Button type="button" variant="secondary" isDisabled={pending}
+                                            onPress={() => changeOpen(false)}>Cancel</Button>
+                                    <Button type="submit" isPending={pending}>Continue to SSO</Button>
+                                </Modal.Footer>
+                            </Form>
+                        </FormikProvider>
+                    </Modal.Dialog>
+                </Modal.Container>
+            </Modal.Backdrop>
+        </Modal>
+    </>;
 }

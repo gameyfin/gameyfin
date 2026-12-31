@@ -51,6 +51,9 @@ class SecurityConfig(
     @Order(2)
     @Bean
     fun filterChain(http: HttpSecurity, routeUtil: RouteUtil): SecurityFilterChain {
+        // Config values are encrypted. Freeze the pre-upgrade issuer before accepting requests.
+        // Missing issuer leaves legacy accounts unbound, even if a provider is configured later.
+        users.migrateLegacyIssuer(config.get(ConfigProperties.SSO.OIDC.IssuerUrl).orEmpty())
         http.addFilterBefore(
             LiveUserSecurityFilter(users, roleHierarchy),
             org.springframework.security.web.access.intercept.AuthorizationFilter::class.java
@@ -64,7 +67,7 @@ class SecurityConfig(
 
             // Use custom success handler to handle user registration
             http.oauth2Login { oauth2Login ->
-                oauth2Login.clientRegistrationRepository(clientRegistrationRepository())
+                oauth2Login.clientRegistrationRepository(registrations)
                 oauth2Login.successHandler(ssoAuthenticationSuccessHandler)
             }
             // Prevent unnecessary redirects
@@ -96,6 +99,7 @@ class SecurityConfig(
                 // Gameyfin static resources and public endpoints
                 .requestMatchers(
                     LOGIN_URL,
+                    "/login/sso-error",
                     "/loginredirect",
                     "/setup",
                     "/reset-password",
@@ -151,6 +155,8 @@ class SecurityConfig(
 
         return http.build()
     }
+
+    val registrations by lazy { clientRegistrationRepository() }
 
     private fun clientRegistrationRepository(): ClientRegistrationRepository {
         val clientRegistration = ClientRegistration.withRegistrationId(SSO_PROVIDER_KEY)

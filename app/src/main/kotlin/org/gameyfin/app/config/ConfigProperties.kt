@@ -236,6 +236,14 @@ sealed class ConfigProperties<T : Serializable>(
                 false
             )
 
+            data object AutomaticLinking : ConfigProperties<Boolean>(
+                Boolean::class,
+                "sso.oidc.automatic-linking",
+                "Automatically link existing local accounts",
+                "Link existing accounts by username or email on first SSO sign-in without verifying ownership.",
+                false
+            )
+
             data object MatchExistingUsersBy : ConfigProperties<MatchUsersBy>(
                 MatchUsersBy::class,
                 "sso.oidc.match-existing-users-by",

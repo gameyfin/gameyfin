@@ -21,6 +21,7 @@ import org.gameyfin.app.users.enums.RoleAssignmentResult
 import org.gameyfin.app.users.extensions.toAuthorities
 import org.gameyfin.app.users.extensions.toExtendedUserInfoDto
 import org.gameyfin.app.users.persistence.UserRepository
+import org.gameyfin.app.users.persistence.findByOidcUser
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.security.core.userdetails.User
 import org.springframework.security.core.userdetails.UserDetails
@@ -86,8 +87,8 @@ class UserService(
     fun existsByUsername(username: String): Boolean = userRepository.existsByUsername(username)
     fun existsByEmail(email: String): Boolean = userRepository.existsByEmail(email)
 
-    fun findByOidcProviderId(oidcProviderId: String): org.gameyfin.app.users.entities.User? =
-        userRepository.findByOidcProviderId(oidcProviderId)
+    fun findByOidcIssuerAndOidcProviderId(issuer: String, oidcProviderId: String): org.gameyfin.app.users.entities.User? =
+        userRepository.findByOidcIssuerAndOidcProviderId(issuer, oidcProviderId)
 
     fun getUserById(id: Long): ExtendedUserInfoDto? {
         val user = userRepository.findById(id)
@@ -119,9 +120,8 @@ class UserService(
         val principal = auth.principal
 
         if (principal is OidcUser) {
-            val subject = principal.subject ?: error("OidcUser has no subject claim")
-            val user = userRepository.findByOidcProviderId(subject)
-                ?: throw UsernameNotFoundException("Unknown OIDC user with provider ID '$subject'")
+            val user = userRepository.findByOidcUser(principal)
+                ?: throw UsernameNotFoundException("Unknown OIDC user")
             return user.toExtendedUserInfoDto()
         }
 
@@ -157,8 +157,8 @@ class UserService(
 
     @Transactional
     fun registerOrUpdateUser(user: org.gameyfin.app.users.entities.User): org.gameyfin.app.users.entities.User {
-        // OIDC users can have null passwords, so we only encode if a password is provided
-        if (user.password != null) {
+        // SSO synchronization receives the stored password hash, never a new plaintext password.
+        if (user.oidcProviderId == null && user.password != null) {
             user.password = passwordEncoder.encode(user.password)
         }
 
@@ -244,6 +244,7 @@ class UserService(
         updates.username?.let { user.username = it }
 
         updates.password?.let {
+            check(user.oidcProviderId == null) { "Password is managed externally" }
             user.password = passwordEncoder.encode(it)
             sessionService.logoutAllSessions()
         }

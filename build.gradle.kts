@@ -6,7 +6,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import java.nio.file.Files
 
 group = "org.gameyfin"
-version = "2.8.2"
+version = "2.8.3-preview"
 
 allprojects {
     dependencyLocking {

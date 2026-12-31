@@ -14,11 +14,19 @@ import org.junit.jupiter.api.io.TempDir
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.mock.web.MockMultipartFile
 import org.springframework.security.core.Authentication
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.multipart.MultipartFile
-import java.io.ByteArrayInputStream
+import org.springframework.web.server.ResponseStatusException
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Base64
+import javax.imageio.ImageIO
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -82,6 +90,8 @@ class ImageEndpointTest {
         assertNotNull(response)
         assertEquals(HttpStatus.OK, response.statusCode)
         assertEquals(1024L, response.headers.contentLength)
+        assertEquals("nosniff", response.headers.getFirst("X-Content-Type-Options"))
+        assertEquals("default-src 'none'; sandbox", response.headers.getFirst("Content-Security-Policy"))
         assertEquals(MediaType.parseMediaType("image/jpeg"), response.headers.contentType)
         verify(exactly = 1) { imageService.getImage(imageId) }
         verify(exactly = 1) { imageService.getFilePath(image) }
@@ -104,7 +114,7 @@ class ImageEndpointTest {
     @Test
     fun `getScreenshot should return not found when file path is null`() {
         val imageId = 1L
-        val image = Image(id = imageId, type = ImageType.SCREENSHOT)
+        val image = Image(id = imageId, type = ImageType.SCREENSHOT, mimeType = "image/png")
 
         every { imageService.getImage(imageId) } returns image
         every { imageService.getFilePath(image) } returns null
@@ -267,6 +277,28 @@ class ImageEndpointTest {
     }
 
     @Test
+    fun `avatar navigation cannot negotiate HTML for a legacy upload`() {
+        val mvc = MockMvcBuilders.standaloneSetup(imageEndpoint).build()
+        val path = createTempFile("<html>legacy content</html>")
+        val avatar = Image(id = 1L, type = ImageType.AVATAR, mimeType = "text/html")
+        every { userService.getAvatar("user") } returns avatar
+        every { imageService.getImage(1L) } returns avatar
+        every { imageService.getFilePath(avatar) } returns path
+
+        fun navigate() = mvc.perform(
+            MockMvcRequestBuilders.get("/images/avatar").param("username", "user").accept("text/html", "*/*")
+        ).andReturn().response
+
+        assertEquals(404, navigate().status)
+        avatar.mimeType = "image/png"
+        val response = navigate()
+        assertEquals(200, response.status)
+        assertEquals("image/png", response.contentType)
+        assertEquals("nosniff", response.getHeader("X-Content-Type-Options"))
+        assertEquals("default-src 'none'; sandbox", response.getHeader("Content-Security-Policy"))
+    }
+
+    @Test
     fun `getAvatarByUsername should return avatar when user has avatar`() {
         val username = "testuser"
         val avatar = Image(
@@ -327,10 +359,7 @@ class ImageEndpointTest {
         val auth = mockk<Authentication> {
             every { name } returns "testuser"
         }
-        val file = mockk<MultipartFile> {
-            every { inputStream } returns ByteArrayInputStream("new avatar".toByteArray())
-            every { contentType } returns "image/png"
-        }
+        val file = MockMultipartFile("file", avatarBytes("png"))
         val newImage = Image(id = 1L, type = ImageType.AVATAR, mimeType = "image/png")
 
         every { getCurrentAuth() } returns auth
@@ -350,10 +379,7 @@ class ImageEndpointTest {
         val auth = mockk<Authentication> {
             every { name } returns "testuser"
         }
-        val file = mockk<MultipartFile> {
-            every { inputStream } returns ByteArrayInputStream("updated avatar".toByteArray())
-            every { contentType } returns "image/jpeg"
-        }
+        val file = MockMultipartFile("file", avatarBytes("jpeg"))
         val existingAvatar = Image(id = 1L, type = ImageType.AVATAR, mimeType = "image/png")
         val updatedImage = Image(id = 2L, type = ImageType.AVATAR, mimeType = "image/jpeg")
 
@@ -443,62 +469,43 @@ class ImageEndpointTest {
     }
 
     @Test
-    fun `getImageContent should handle image without mime type`() {
-        val imageId = 1L
-        val image =
-            Image(id = imageId, type = ImageType.SCREENSHOT, contentLength = 1024L, contentId = "abc")
-        val filePath = createTempFile()
+    fun `unsafe stored types are rejected even with a matching ETag`() {
+        every { mockRequest.getHeader(HttpHeaders.IF_NONE_MATCH) } returns "\"abc\""
+        for (mime in listOf(null, "text/html", "image/svg+xml", "image/png; charset=utf-8", "invalid")) {
+            val image = Image(id = 1L, type = ImageType.AVATAR, mimeType = mime, contentId = "abc")
+            every { imageService.getImage(1L) } returns image
+            every { userService.getAvatar("user") } returns image
+            assertEquals(HttpStatus.NOT_FOUND, imageEndpoint.getAvatarByUsername("user", mockRequest)?.statusCode)
+            assertEquals(HttpStatus.NOT_FOUND, imageEndpoint.getScreenshot(1L, mockRequest)?.statusCode)
+        }
+        verify(exactly = 0) { imageService.getFilePath(any()) }
+    }
 
-        every { imageService.getImage(imageId) } returns image
-        every { imageService.getFilePath(image) } returns filePath
-
-        val response = imageEndpoint.getScreenshot(imageId, mockRequest)
-
-        assertNotNull(response)
-        assertEquals(HttpStatus.OK, response.statusCode)
-        assertEquals(1024L, response.headers.contentLength)
-        assertNull(response.headers.contentType)
-        verify(exactly = 1) { imageService.getImage(imageId) }
+    private fun avatarBytes(format: String, width: Int = 2): ByteArray {
+        val output = ByteArrayOutputStream()
+        check(ImageIO.write(BufferedImage(width, 2, BufferedImage.TYPE_INT_RGB), format, output))
+        return output.toByteArray()
     }
 
     @Test
-    fun `getImageContent should handle image without content length and mime type`() {
-        val imageId = 1L
-        val image =
-            Image(id = imageId, type = ImageType.SCREENSHOT, contentId = "abc")
-        val filePath = createTempFile()
-
-        every { imageService.getImage(imageId) } returns image
-        every { imageService.getFilePath(image) } returns filePath
-
-        val response = imageEndpoint.getScreenshot(imageId, mockRequest)
-
-        assertNotNull(response)
-        assertEquals(HttpStatus.OK, response.statusCode)
-        assertNull(response.headers.contentType)
-        verify(exactly = 1) { imageService.getImage(imageId) }
-    }
-
-    @Test
-    fun `uploadAvatar should handle different content types`() {
-        val auth = mockk<Authentication> {
-            every { name } returns "testuser"
-        }
-        val file = mockk<MultipartFile> {
-            every { inputStream } returns ByteArrayInputStream("webp avatar".toByteArray())
-            every { contentType } returns "image/webp"
-        }
-        val newImage = Image(id = 1L, type = ImageType.AVATAR, mimeType = "image/webp")
-
+    fun `avatar rejects active or corrupt files before storage`() {
+        val auth = mockk<Authentication>()
         every { getCurrentAuth() } returns auth
-        every { userService.hasAvatar("testuser") } returns false
-        every { imageService.createFromInputStream(ImageType.AVATAR, any(), "image/webp") } returns newImage
-        every { userService.updateAvatar("testuser", newImage) } just Runs
-
-        imageEndpoint.uploadAvatar(file)
-
-        verify(exactly = 1) { imageService.createFromInputStream(ImageType.AVATAR, any(), "image/webp") }
-        verify(exactly = 1) { userService.updateAvatar("testuser", newImage) }
+        val html = "<html>invalid</html>".toByteArray()
+        for (file in listOf(
+            MockMultipartFile("file", "x", "text/html", html),
+            MockMultipartFile("file", "x", "image/png", html),
+            MockMultipartFile("file", "<svg/>".toByteArray()),
+            MockMultipartFile("file", avatarBytes("png").copyOf(12)),
+            MockMultipartFile("file", byteArrayOf())
+        )) {
+            val error = assertThrows(ResponseStatusException::class.java) { imageEndpoint.uploadAvatar(file) }
+            assertEquals(HttpStatus.BAD_REQUEST, error.statusCode)
+        }
+        val oversized = MockMultipartFile("file", avatarBytes("png", 4097))
+        val error = assertThrows(ResponseStatusException::class.java) { imageEndpoint.uploadAvatar(oversized) }
+        assertEquals(HttpStatus.BAD_REQUEST, error.statusCode)
+        verify { listOf(imageService, userService) wasNot Called }
     }
 
     @Test
@@ -592,26 +599,27 @@ class ImageEndpointTest {
     }
 
     @Test
-    fun `uploadAvatar should preserve original input stream`() {
-        val auth = mockk<Authentication> {
-            every { name } returns "testuser"
-        }
-        val avatarData = "new avatar data".toByteArray()
-        val inputStream = ByteArrayInputStream(avatarData)
-        val file = mockk<MultipartFile> {
-            every { this@mockk.inputStream } returns inputStream
-            every { contentType } returns "image/png"
-        }
-        val newImage = Image(id = 1L, type = ImageType.AVATAR, mimeType = "image/png")
-
+    fun `avatar preserves original bytes and uses detected type even when declared as HTML`() {
+        val auth = mockk<Authentication> { every { name } returns "user" }
         every { getCurrentAuth() } returns auth
-        every { userService.hasAvatar("testuser") } returns false
-        every { imageService.createFromInputStream(ImageType.AVATAR, inputStream, "image/png") } returns newImage
-        every { userService.updateAvatar("testuser", newImage) } just Runs
-
-        imageEndpoint.uploadAvatar(file)
-
-        verify(exactly = 1) { imageService.createFromInputStream(ImageType.AVATAR, inputStream, "image/png") }
+        val image = Image(id = 1L, type = ImageType.AVATAR)
+        every { userService.updateAvatar("user", image) } just Runs
+        val webp = Base64.getDecoder().decode("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA")
+        for ((mime, original) in mapOf(
+            "image/png" to avatarBytes("png"),
+            "image/jpeg" to avatarBytes("jpeg"),
+            "image/gif" to avatarBytes("gif"),
+            "image/webp" to webp
+        )) {
+            val file = MockMultipartFile("file", "x.html", "text/html", original)
+            every { imageService.createFromInputStream(ImageType.AVATAR, any(), mime) } answers {
+                assertContentEquals(original, secondArg<java.io.InputStream>().readBytes())
+                image
+            }
+            imageEndpoint.uploadAvatar(file)
+            verify(exactly = 1) { imageService.createFromInputStream(ImageType.AVATAR, any(), mime) }
+        }
+        verify(exactly = 4) { userService.updateAvatar("user", image) }
     }
 
     @Test
@@ -635,6 +643,7 @@ class ImageEndpointTest {
 
         assertNotNull(response)
         assertEquals(HttpStatus.NOT_MODIFIED, response.statusCode)
+        assertEquals("default-src 'none'; sandbox", response.headers.getFirst("Content-Security-Policy"))
         assertNull(response.body)
         verify(exactly = 1) { imageService.getImage(imageId) }
         verify(exactly = 0) { imageService.getFilePath(any()) }
@@ -714,6 +723,7 @@ class ImageEndpointTest {
 
         assertNotNull(response)
         assertEquals(HttpStatus.NOT_MODIFIED, response.statusCode)
+        assertEquals("default-src 'none'; sandbox", response.headers.getFirst("Content-Security-Policy"))
         verify(exactly = 0) { imageService.getFilePath(any()) }
     }
 }

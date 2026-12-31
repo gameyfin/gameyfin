@@ -1532,12 +1532,13 @@ class GameServiceTest {
         val gameId = 1L
         val existingGame = createTestGame(gameId)
         val oidcUser = mockk<OidcUser> {
+            every { idToken.getClaimAsString("iss") } returns "https://idp"
             every { subject } returns "oidc-sub"
         }
 
         every { authentication.principal } returns oidcUser
         every { gameRepository.findById(gameId) } returns Optional.of(existingGame)
-        every { userService.findByOidcProviderId("oidc-sub") } returns mockUser
+        every { userService.findByOidcIssuerAndOidcProviderId("https://idp", "oidc-sub") } returns mockUser
         every { gameRepository.save(existingGame) } returns existingGame
 
         val updateDto = GameUpdateDto(
@@ -1562,7 +1563,7 @@ class GameServiceTest {
         gameService.edit(updateDto)
 
         assertEquals("OIDC Updated Title", existingGame.title)
-        verify(exactly = 1) { userService.findByOidcProviderId("oidc-sub") }
+        verify(exactly = 1) { userService.findByOidcIssuerAndOidcProviderId("https://idp", "oidc-sub") }
     }
 
     @Test

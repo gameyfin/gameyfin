@@ -45,8 +45,16 @@ function SecurityManagementLayout({getConfig, formik}: any) {
                     <h2 className="text-xl font-bold mb-4">General configuration</h2>
                     <ConfigFormField className="mb-4" configElement={getConfig("sso.oidc.enabled")}/>
 
-                    <ConfigFormField configElement={getConfig("sso.oidc.match-existing-users-by")}
+                    <ConfigFormField configElement={getConfig("sso.oidc.automatic-linking")}
                                      isDisabled={!formik.values.sso.oidc.enabled}/>
+                    {formik.values.sso.oidc["automatic-linking"] &&
+                        <p role="alert" className="mb-4 rounded-lg bg-warning/15 p-3 text-warning">
+                            <strong>Account takeover risk.</strong><br/>
+                            Users can claim someone else's username or email before their first SSO sign-in.<br/>
+                            Leave this off unless you trust all users and control both sets of identities.
+                        </p>}
+                    <ConfigFormField configElement={getConfig("sso.oidc.match-existing-users-by")}
+                                     isDisabled={!formik.values.sso.oidc.enabled || !formik.values.sso.oidc["automatic-linking"]}/>
                     <ConfigFormField configElement={getConfig("sso.oidc.username-claim")}
                                      isDisabled={!formik.values.sso.oidc.enabled}/>
                     <ConfigFormField configElement={getConfig("sso.oidc.roles-claim")}
