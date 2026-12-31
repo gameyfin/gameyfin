@@ -193,4 +193,23 @@ class LiveUserStateTest {
             override fun doRollback(status: DefaultTransactionStatus) {}
         }
     }
+
+    @Test
+    fun `fresh local sign-in stays authenticated across requests after linking`() {
+        val users = mockk<UserRepository>()
+        val user = User(907, "alice", "hash", email = null, enabled = true, roles = listOf(Role.USER),
+            oidcProviderId = "sub", oidcIssuer = "https://idp")
+        every { users.findByUsername("alice") } returns user
+        every { users.findById(907) } returns Optional.of(user)
+        val principal = org.springframework.security.core.userdetails.User("alice", "", emptyList())
+        SecurityContextHolder.getContext().authentication =
+            UsernamePasswordAuthenticationToken.authenticated(principal, null, emptyList())
+        val filter = LiveUserSecurityFilter(users, hierarchy)
+        repeat(2) {
+            filter.doFilter(MockHttpServletRequest(), MockHttpServletResponse()) { _, _ -> }
+            val auth = SecurityContextHolder.getContext().authentication as LiveUserAuthentication
+            assertTrue(auth.isAuthenticated)
+            assertEquals(907L, auth.userId)
+        }
+    }
 }

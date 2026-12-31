@@ -90,7 +90,15 @@ class ApiCredentialService(
 
     @Transactional
     fun create(service: Boolean, input: CredentialInput): CreatedCredential {
-        val user = manager(service)
+        // Serialize personal token creation with linking, including requests already in flight.
+        val auth = getCurrentAuth()
+        val user = if (!service && auth is org.gameyfin.app.core.security.LiveUserAuthentication) {
+            val owner = users.findForUpdate(auth.userId) ?: throw AccessDeniedException("Account not found")
+            if (!auth.isAuthenticated || !owner.enabled ||
+                (owner.oidcProviderId != null) != auth.managedBySsoAtLogin
+            ) throw AccessDeniedException("Sign in again")
+            owner
+        } else manager(service)
         validate(input, service)
         val secret = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
         val key = repository.save(
