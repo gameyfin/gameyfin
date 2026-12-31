@@ -35,12 +35,12 @@ class SecurityErrorDispatchTest {
         fun config(environment: org.springframework.core.env.Environment): ConfigService = mockk<ConfigService>().also {
             val enabled = environment.getProperty("test.sso", Boolean::class.java, false)
             every { it.get(ConfigProperties.SSO.OIDC.Enabled) } returns enabled
+            every { it.get(ConfigProperties.SSO.OIDC.IssuerUrl) } returns if (enabled) "https://id.example" else null
             if (enabled) {
                 every { it.get(ConfigProperties.SSO.OIDC.ClientId) } returns "gameyfin"
                 every { it.get(ConfigProperties.SSO.OIDC.ClientSecret) } returns "test-secret"
                 every { it.get(ConfigProperties.SSO.OIDC.OAuthScopes) } returns arrayOf("openid")
                 every { it.get(ConfigProperties.SSO.OIDC.UsernameClaim) } returns "sub"
-                every { it.get(ConfigProperties.SSO.OIDC.IssuerUrl) } returns "https://id.example"
                 every { it.get(ConfigProperties.SSO.OIDC.AuthorizeUrl) } returns "https://id.example/authorize"
                 every { it.get(ConfigProperties.SSO.OIDC.TokenUrl) } returns "https://id.example/token"
                 every { it.get(ConfigProperties.SSO.OIDC.UserInfoUrl) } returns "https://id.example/userinfo"
@@ -57,7 +57,9 @@ class SecurityErrorDispatchTest {
         fun sessionRegistry(): SessionRegistry = SessionRegistryImpl()
 
         @Bean
-        fun users(): UserRepository = mockk()
+        fun users(): UserRepository = mockk {
+            every { migrateLegacyIssuer(any()) } returns 0
+        }
 
         @Bean
         fun roleHierarchy(): RoleHierarchy = mockk()
