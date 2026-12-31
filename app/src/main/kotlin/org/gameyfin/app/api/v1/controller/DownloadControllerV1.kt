@@ -20,6 +20,8 @@ import org.gameyfin.app.core.download.files.GameDownloadLifecycle
 import org.gameyfin.app.core.getRemoteIp
 import org.gameyfin.app.games.GameService
 import org.gameyfin.app.media.ImageService
+import org.gameyfin.app.media.rasterType
+import org.gameyfin.app.media.secureImage
 import org.gameyfin.pluginapi.download.FileDownload
 import org.gameyfin.pluginapi.download.LinkDownload
 import org.springframework.core.io.FileSystemResource
@@ -141,16 +143,17 @@ class DownloadControllerV1(
         val image =
             (listOfNotNull(game.coverImage, game.headerImage) + game.images).firstOrNull { it.id == apiId(imageId) }
                 ?: throw NoSuchElementException("Game image not found")
+        val type = image.rasterType() ?: throw NoSuchElementException("Unsupported image type")
         val path = images.getFilePath(image) ?: throw NoSuchElementException("Image content not found")
         val etag = image.contentId?.let { "\"$it\"" }
         val cache = CacheControl.maxAge(Duration.ofDays(7)).cachePrivate().mustRevalidate()
         if (etag != null && request.checkNotModified(etag)) return ResponseEntity.status(304).eTag(etag)
-            .cacheControl(cache).build()
+            .headers { it.secureImage() }.cacheControl(cache).build()
         val response = ResponseEntity.ok().cacheControl(cache)
             .header(HttpHeaders.VARY, "X-API-Key")
-            .header("X-Content-Type-Options", "nosniff")
+            .headers { it.secureImage() }
+            .contentType(type)
         etag?.let { response.eTag(it) }
-        image.mimeType?.let { response.contentType(MediaType.parseMediaType(it)) }
         image.contentLength?.let { response.contentLength(it) }
         return response.body(FileSystemResource(path))
     }

@@ -10,6 +10,7 @@ import org.gameyfin.app.api.security.ApiPrincipal
 import org.gameyfin.app.api.security.CredentialKind
 import org.gameyfin.app.config.ConfigProperties
 import org.gameyfin.app.config.ConfigService
+import org.gameyfin.app.core.MediaValidation
 import org.gameyfin.app.core.alphaNumeric
 import org.gameyfin.app.core.filesystem.FilesystemService
 import org.gameyfin.app.core.filterValuesNotNull
@@ -219,6 +220,16 @@ class GameService(
         val videoUrls: List<URI>?
     )
 
+    private fun validateImageSelection(selection: GameImageSelectionDto, allowedIds: Set<Long>, uploadKeys: Set<String>) {
+        require(selection.pluginId == null || selection.url != null) { "Plugin attribution requires an image URL" }
+        require(listOf(selection.id, selection.url, selection.uploadKey).count { it != null } == 1) {
+            "Select exactly one image ID, URL, or upload"
+        }
+        selection.id?.let { require(it in allowedIds) { "Image does not belong to this game and media role" } }
+        selection.url?.let { MediaValidation.httpUrl(it) }
+        selection.uploadKey?.let { require(it in uploadKeys) { "Missing uploaded image: $it" } }
+    }
+
     private fun validateMediaUpdate(
         gameUpdateDto: GameUpdateDto,
         existingGame: Game,
@@ -232,22 +243,22 @@ class GameService(
             "Uploaded images must each be referenced exactly once"
         }
         gameUpdateDto.cover?.let {
-            GameMediaValidation.selection(it, setOfNotNull(existingGame.coverImage?.id), uploads.keys)
+            validateImageSelection(it, setOfNotNull(existingGame.coverImage?.id), uploads.keys)
         }
         gameUpdateDto.header?.let {
-            GameMediaValidation.selection(it, setOfNotNull(existingGame.headerImage?.id), uploads.keys)
+            validateImageSelection(it, setOfNotNull(existingGame.headerImage?.id), uploads.keys)
         }
         gameUpdateDto.images?.let { images ->
             require(images.distinct().size == images.size) { "Screenshots must be unique" }
             val allowedIds = existingGame.images.mapNotNull { it.id }.toSet()
-            images.forEach { GameMediaValidation.selection(it, allowedIds, uploads.keys) }
+            images.forEach { validateImageSelection(it, allowedIds, uploads.keys) }
         }
-        gameUpdateDto.coverUrl?.let { GameMediaValidation.httpUrl(it) }
-        gameUpdateDto.headerUrl?.let { GameMediaValidation.httpUrl(it) }
-        val videoUrls = gameUpdateDto.videoUrls?.map { GameMediaValidation.httpUrl(it) }
+        gameUpdateDto.coverUrl?.let { MediaValidation.httpUrl(it) }
+        gameUpdateDto.headerUrl?.let { MediaValidation.httpUrl(it) }
+        val videoUrls = gameUpdateDto.videoUrls?.map { MediaValidation.httpUrl(it) }
         validateMediaOrder(gameUpdateDto, existingGame)
-        require(uploads.values.sumOf { it.size } <= GameMediaValidation.MAX_REQUEST_SIZE) { "Uploads exceed 100 MiB" }
-        return ValidatedMediaUpdate(uploads.mapValues { GameMediaValidation.upload(it.value) }, videoUrls)
+        require(uploads.values.sumOf { it.size } <= MediaValidation.MAX_REQUEST_SIZE) { "Uploads exceed 100 MiB" }
+        return ValidatedMediaUpdate(uploads.mapValues { MediaValidation.upload(it.value) }, videoUrls)
     }
 
     private fun validateMediaOrder(gameUpdateDto: GameUpdateDto, existingGame: Game) {

@@ -1,4 +1,4 @@
-package org.gameyfin.app.games
+package org.gameyfin.app.core
 
 import io.mockk.every
 import io.mockk.mockk
@@ -12,7 +12,7 @@ import javax.imageio.ImageIO
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-class GameMediaValidationTest {
+class MediaValidationTest {
     @Test
     fun `detect supported image formats from content`() {
         for ((format, mime) in listOf("png" to "image/png", "jpeg" to "image/jpeg", "gif" to "image/gif")) {
@@ -20,17 +20,17 @@ class GameMediaValidationTest {
             ImageIO.write(BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), format, output)
             assertEquals(
                 mime,
-                GameMediaValidation.upload(MockMultipartFile("file", "test.txt", "text/plain", output.toByteArray()))
+                MediaValidation.upload(MockMultipartFile("file", "test.txt", "text/plain", output.toByteArray()))
             )
         }
         val webp = Base64.getDecoder().decode("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA")
-        assertEquals("image/webp", GameMediaValidation.upload(MockMultipartFile("file", webp)))
+        assertEquals("image/webp", MediaValidation.upload(MockMultipartFile("file", webp)))
     }
 
     @Test
     fun `reject empty oversized unsupported or non-image files`() {
         val empty = MockMultipartFile("file", byteArrayOf())
-        val oversized = mockk<MultipartFile> { every { size } returns GameMediaValidation.MAX_FILE_SIZE + 1 }
+        val oversized = mockk<MultipartFile> { every { size } returns MediaValidation.MAX_FILE_SIZE + 1 }
         val text = MockMultipartFile("file", "test.png", "image/png", "not an image".toByteArray())
         val unsupported = MockMultipartFile(
             "file",
@@ -39,7 +39,7 @@ class GameMediaValidationTest {
             "<svg xmlns=\"http://www.w3.org/2000/svg\"/>".toByteArray()
         )
         for (file in listOf(empty, oversized, text, unsupported)) {
-            assertFailsWith<IllegalArgumentException> { GameMediaValidation.upload(file) }
+            assertFailsWith<IllegalArgumentException> { MediaValidation.upload(file) }
         }
     }
 
@@ -53,7 +53,7 @@ class GameMediaValidationTest {
         )
         for (signature in signatures) {
             assertFailsWith<IllegalArgumentException> {
-                GameMediaValidation.upload(MockMultipartFile("file", signature))
+                MediaValidation.upload(MockMultipartFile("file", signature))
             }
         }
     }
@@ -64,14 +64,14 @@ class GameMediaValidationTest {
         webp[26] = 0
         webp[27] = 0
         assertFailsWith<IllegalArgumentException> {
-            GameMediaValidation.upload(MockMultipartFile("file", webp))
+            MediaValidation.upload(MockMultipartFile("file", webp))
         }
     }
 
     @Test
     fun `malformed URLs produce validation errors`() {
         for (url in listOf("not a URL", "https://example.com/invalid path", "/relative", "javascript:alert(1)")) {
-            assertFailsWith<IllegalArgumentException> { GameMediaValidation.httpUrl(url) }
+            assertFailsWith<IllegalArgumentException> { MediaValidation.httpUrl(url) }
         }
     }
 }
