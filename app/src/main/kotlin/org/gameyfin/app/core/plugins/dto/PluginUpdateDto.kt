@@ -8,7 +8,6 @@ import org.pf4j.PluginState
 data class PluginUpdateDto(
     val id: String,
     val state: PluginState? = null,
-    val config: Map<String, String?>? = null,
     val configValidation: PluginConfigValidationResult? = null,
     val priority: Int? = null,
     /**

@@ -1,6 +1,8 @@
 package org.gameyfin.app.core.plugins
 
+import com.vaadin.flow.server.auth.AccessAnnotationChecker
 import io.mockk.*
+import org.gameyfin.app.core.Role
 import org.gameyfin.app.core.plugins.dto.PluginDto
 import org.gameyfin.app.core.plugins.dto.PluginUpdateDto
 import org.gameyfin.app.core.plugins.management.PluginTrustLevel
@@ -12,7 +14,10 @@ import org.junit.jupiter.api.Test
 import org.pf4j.PluginState
 import reactor.core.publisher.Flux
 import reactor.test.StepVerifier
+import java.security.Principal
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PluginEndpointTest {
 
@@ -76,6 +81,25 @@ class PluginEndpointTest {
 
         assertEquals(emptyList(), result)
         verify(exactly = 1) { pluginService.getAll() }
+    }
+
+    @Test
+    fun `only admins can fetch stored plugin configuration and validation errors`() {
+        val method = PluginEndpoint::class.java.getMethod("getConfig", String::class.java)
+        val checker = AccessAnnotationChecker()
+        assertFalse(checker.hasAccess(method, null) { false })
+        assertFalse(checker.hasAccess(method, Principal { "user" }) { it == Role.Names.USER })
+        assertTrue(checker.hasAccess(method, Principal { "admin" }) { it == Role.Names.ADMIN })
+
+        val config = mapOf("apiKey" to "dummy")
+        val validation = PluginConfigValidationResult.INVALID(mapOf("apiKey" to "Invalid dummy"))
+        every { pluginService.getConfig("plugin") } returns config
+        every { pluginService.validatePluginConfig("plugin") } returns validation
+
+        val result = pluginEndpoint.getConfig("plugin")
+
+        assertEquals(config, result.config)
+        assertEquals(validation, result.validation)
     }
 
     @Test

@@ -5,6 +5,7 @@ import {Form, Formik} from "formik";
 import PluginLogo from "Frontend/components/general/plugin/PluginLogo";
 import MarkdownContent from "Frontend/components/general/MarkdownContent";
 import {PluginEndpoint} from "Frontend/generated/endpoints";
+import PluginConfigDto from "Frontend/generated/org/gameyfin/app/core/plugins/dto/PluginConfigDto";
 import PluginDto from "Frontend/generated/org/gameyfin/app/core/plugins/dto/PluginDto";
 import {ArrowClockwiseIcon} from "@phosphor-icons/react";
 import PluginConfigMetadataDto from "Frontend/generated/org/gameyfin/app/core/plugins/dto/PluginConfigMetadataDto";
@@ -12,8 +13,8 @@ import PluginConfigFormField from "Frontend/components/general/plugin/PluginConf
 
 interface PluginDetailsModalProps {
     plugin: PluginDto;
-    isOpen: boolean;
-    onOpenChange: (isOpen: boolean) => void;
+    details: PluginConfigDto;
+    onClose: () => void;
 }
 
 enum ValidationState {
@@ -23,7 +24,7 @@ enum ValidationState {
     IN_PROGRESS
 }
 
-export default function PluginDetailsModal({plugin, isOpen, onOpenChange}: PluginDetailsModalProps) {
+export default function PluginDetailsModal({plugin, details, onClose}: PluginDetailsModalProps) {
     const [configValidated, setConfigValidated] = useState<ValidationState>(ValidationState.UNCHECKED);
 
     async function saveConfig(values: Record<string, string>) {
@@ -39,7 +40,7 @@ export default function PluginDetailsModal({plugin, isOpen, onOpenChange}: Plugi
 
         for (const meta of plugin.configMetadata) {
             const key = meta.key;
-            let value = plugin.config?.[key] ?? meta.default;
+            let value = details.config[key] ?? meta.default;
 
             if (value != null) {
                 switch (meta.type.toLowerCase()) {
@@ -60,7 +61,7 @@ export default function PluginDetailsModal({plugin, isOpen, onOpenChange}: Plugi
 
     return (
         <Modal>
-            <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
+            <Modal.Backdrop isOpen onOpenChange={open => { if (!open) onClose(); }}>
                 <ResponsiveDialog scroll="inside">
                     <Modal.Dialog>
                         {({close}) => {
@@ -72,7 +73,7 @@ export default function PluginDetailsModal({plugin, isOpen, onOpenChange}: Plugi
 
                             return (
                                 <Formik initialValues={getEffectiveConfig()}
-                                        initialErrors={plugin.configValidation?.errors}
+                                        initialErrors={details.validation.errors}
                                         enableReinitialize={true}
                                         onSubmit={handleSubmit}
                                 >

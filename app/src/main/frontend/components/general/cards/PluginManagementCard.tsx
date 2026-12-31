@@ -26,6 +26,7 @@ import PluginDetailsModal from "Frontend/components/general/modals/PluginDetails
 import PluginLogo from "Frontend/components/general/plugin/PluginLogo";
 import PluginTrustLevel from "Frontend/generated/org/gameyfin/app/core/plugins/management/PluginTrustLevel";
 import {PluginEndpoint} from "Frontend/generated/endpoints";
+import PluginConfigDto from "Frontend/generated/org/gameyfin/app/core/plugins/dto/PluginConfigDto";
 import PluginDto from "Frontend/generated/org/gameyfin/app/core/plugins/dto/PluginDto";
 import PluginConfigValidationResult
     from "Frontend/generated/org/gameyfin/pluginapi/core/config/PluginConfigValidationResult";
@@ -51,7 +52,9 @@ const CHIP_CLASSES = {
 };
 
 export function PluginManagementCard({plugin}: { plugin: PluginDto }) {
-    const pluginDetailsModal = useOverlayState();
+    const [details, setDetails] = useState<PluginConfigDto>();
+    const [loadingDetails, setLoadingDetails] = useState(false);
+
     const uninstallModal = useOverlayState();
     const [keepConfiguration, setKeepConfiguration] = useState(false);
     const marketplace = useSnapshot(marketplaceState);
@@ -61,6 +64,17 @@ export function PluginManagementCard({plugin}: { plugin: PluginDto }) {
     const isMarketplacePlugin = plugin.origin === PluginOrigin.MARKETPLACE;
     const hasConfigOptions = (plugin.configMetadata?.length ?? 0) > 0;
     const sourceMarketplace = marketplace.marketplaces.find(m => m.id === plugin.sourceMarketplaceId);
+
+    async function openDetails() {
+        setLoadingDetails(true);
+        try {
+            setDetails(await PluginEndpoint.getConfig(plugin.id));
+        } catch {
+            toast.danger("Failed to load plugin configuration");
+        } finally {
+            setLoadingDetails(false);
+        }
+    }
 
     async function update() {
         if (!availableUpdate) return;
@@ -300,7 +314,7 @@ export function PluginManagementCard({plugin}: { plugin: PluginDto }) {
                     </Tooltip>
                     <Tooltip delay={0}>
                         <Tooltip.Trigger>
-                            <Button isIconOnly variant="ghost" onPress={pluginDetailsModal.open}>
+                            <Button isIconOnly variant="ghost" isDisabled={loadingDetails} onPress={openDetails}>
                                 <SlidersHorizontalIcon/>
                             </Button>
                         </Tooltip.Trigger>
@@ -364,10 +378,9 @@ export function PluginManagementCard({plugin}: { plugin: PluginDto }) {
                     </div>
                 </div>
             </Card>
-            <PluginDetailsModal plugin={plugin}
-                                isOpen={pluginDetailsModal.isOpen}
-                                onOpenChange={pluginDetailsModal.setOpen}
-            />
+            {details && (
+                <PluginDetailsModal plugin={plugin} details={details} onClose={() => setDetails(undefined)}/>
+            )}
             <ConfirmModal isOpen={uninstallModal.isOpen}
                           onOpenChange={uninstallModal.setOpen}
                           title={`Uninstall ${plugin.name}`}

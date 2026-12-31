@@ -16,7 +16,6 @@ class PluginDtoTest {
         val configMetadata = listOf(
             PluginConfigMetadataDto("key1", "String", "Label 1", "Desc 1", null, false, true, null)
         )
-        val config = mapOf("key1" to "value1")
         val configValidation = PluginConfigValidationResult(PluginConfigValidationResultType.VALID)
 
         val dto = PluginDto(
@@ -32,7 +31,6 @@ class PluginDtoTest {
             hasLogo = true,
             state = PluginState.STARTED,
             configMetadata = configMetadata,
-            config = config,
             configValidation = configValidation,
             priority = 10,
             trustLevel = PluginTrustLevel.OFFICIAL
@@ -50,7 +48,6 @@ class PluginDtoTest {
         assertTrue(dto.hasLogo)
         assertEquals(PluginState.STARTED, dto.state)
         assertEquals(configMetadata, dto.configMetadata)
-        assertEquals(config, dto.config)
         assertEquals(configValidation, dto.configValidation)
         assertEquals(10, dto.priority)
         assertEquals(PluginTrustLevel.OFFICIAL, dto.trustLevel)
@@ -75,7 +72,6 @@ class PluginDtoTest {
         assertNull(dto.license)
         assertNull(dto.url)
         assertNull(dto.configMetadata)
-        assertNull(dto.config)
         assertNull(dto.configValidation)
     }
 
@@ -173,47 +169,6 @@ class PluginDtoTest {
         assertTrue(dto.types.contains("Type1"))
         assertTrue(dto.types.contains("Type2"))
         assertTrue(dto.types.contains("Type3"))
-    }
-
-    @Test
-    fun `dto should handle empty config`() {
-        val dto = PluginDto(
-            id = "plugin",
-            types = emptyList(),
-            name = "Plugin",
-            description = "Desc",
-            version = "1.0.0",
-            author = "Author",
-            hasLogo = false,
-            state = PluginState.STARTED,
-            config = emptyMap(),
-            priority = 1,
-            trustLevel = PluginTrustLevel.BUNDLED
-        )
-
-        assertNotNull(dto.config)
-        assertTrue(dto.config.isEmpty())
-    }
-
-    @Test
-    fun `dto should handle config with null values`() {
-        val config = mapOf("key1" to "value1", "key2" to null)
-        val dto = PluginDto(
-            id = "plugin",
-            types = emptyList(),
-            name = "Plugin",
-            description = "Desc",
-            version = "1.0.0",
-            author = "Author",
-            hasLogo = false,
-            state = PluginState.STARTED,
-            config = config,
-            priority = 1,
-            trustLevel = PluginTrustLevel.BUNDLED
-        )
-
-        assertEquals("value1", dto.config!!["key1"])
-        assertNull(dto.config["key2"])
     }
 
     @Test

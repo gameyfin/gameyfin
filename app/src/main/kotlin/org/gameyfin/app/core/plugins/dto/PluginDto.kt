@@ -18,7 +18,6 @@ data class PluginDto(
     val hasLogo: Boolean,
     val state: PluginState,
     val configMetadata: List<PluginConfigMetadataDto>? = null,
-    val config: Map<String, String?>? = null,
     val configValidation: PluginConfigValidationResult? = null,
     val priority: Int,
     val trustLevel: PluginTrustLevel,

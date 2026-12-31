@@ -161,7 +161,7 @@ class PluginService(
                 type = meta.type.simpleName ?: "Unknown",
                 label = meta.label,
                 description = meta.description,
-                default = meta.default,
+                default = if (meta.isSecret) null else meta.default,
                 secret = meta.isSecret,
                 required = meta.isRequired,
                 allowedValues = meta.allowedValues?.map { it.toString() }
@@ -169,9 +169,9 @@ class PluginService(
         }
     }
 
-    fun getConfig(pluginWrapper: PluginWrapper): Map<String, String?> {
-        log.debug { "Getting config for plugin ${pluginWrapper.pluginId}" }
-        return pluginConfigRepository.findAllByPluginId(pluginWrapper.pluginId).associate { it.id.key to it.value }
+    fun getConfig(pluginId: String): Map<String, String?> {
+        log.debug { "Getting config for plugin $pluginId" }
+        return pluginConfigRepository.findAllByPluginId(pluginId).associate { it.id.key to it.value }
     }
 
     fun updateConfig(pluginId: String, config: Map<String, String>) {
@@ -188,7 +188,7 @@ class PluginService(
         val result = validatePluginConfig(pluginId, true)
 
         // Emit update event
-        val update = PluginUpdateDto(pluginId, config = config, configValidation = result)
+        val update = PluginUpdateDto(pluginId, configValidation = result.copy(errors = null))
         emit(update)
     }
 
@@ -236,8 +236,7 @@ class PluginService(
             hasLogo = hasLogo,
             state = pluginWrapper.pluginState,
             configMetadata = getConfigMetadata(pluginWrapper),
-            config = getConfig(pluginWrapper),
-            configValidation = validatePluginConfig(descriptor.pluginId),
+            configValidation = validatePluginConfig(descriptor.pluginId).copy(errors = null),
             priority = pluginManagementEntry.priority,
             trustLevel = pluginManagementEntry.trustLevel,
             origin = pluginManager.getPluginOrigin(pluginWrapper.pluginId),

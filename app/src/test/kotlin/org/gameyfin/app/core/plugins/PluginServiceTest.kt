@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.pf4j.*
 import reactor.test.StepVerifier
+import tools.jackson.databind.json.JsonMapper
 import java.util.Optional
 import kotlin.test.*
 
@@ -104,10 +105,17 @@ class PluginServiceTest {
         val wrapper = buildFullPluginWrapper("my-plugin")
         every { pluginManager.plugins } returns listOf(wrapper)
 
+        every { pluginManager.validatePluginConfig("my-plugin") } returns
+                PluginConfigValidationResult.INVALID(mapOf("apiKey" to "Invalid dummy-secret"))
+
         val result = service.getAll()
 
         assertEquals(1, result.size)
         assertEquals("my-plugin", result[0].id)
+        verify(exactly = 0) { pluginConfigRepository.findAllByPluginId(any()) }
+        val json = JsonMapper.builder().build().writeValueAsString(PluginUpdateDto("my-plugin", plugin = result.single()))
+        assertFalse(json.contains("\"config\":"))
+        assertFalse(json.contains("dummy-secret"))
     }
 
     @Test
@@ -335,6 +343,7 @@ class PluginServiceTest {
             type = String::class.java,
             label = "API Key",
             description = "Your API key",
+            default = "dummy-secret",
             isSecret = true,
         )
 
@@ -354,6 +363,7 @@ class PluginServiceTest {
             assertEquals("API Key", label)
             assertEquals("Your API key", description)
             assertTrue(secret)
+            assertNull(default)
             assertTrue(required)
             assertNull(allowedValues)
         }
@@ -386,24 +396,22 @@ class PluginServiceTest {
 
     @Test
     fun `getConfig should return key-value map from repository`() {
-        val wrapper = mockPluginWrapper("cfg-plugin")
         val entries = listOf(
             PluginConfigEntry(PluginConfigEntryKey("cfg-plugin", "host"), "localhost"),
             PluginConfigEntry(PluginConfigEntryKey("cfg-plugin", "port"), "8080")
         )
         every { pluginConfigRepository.findAllByPluginId("cfg-plugin") } returns entries
 
-        val result = service.getConfig(wrapper)
+        val result = service.getConfig("cfg-plugin")
 
         assertEquals(mapOf("host" to "localhost", "port" to "8080"), result)
     }
 
     @Test
     fun `getConfig should return empty map when no config entries exist`() {
-        val wrapper = mockPluginWrapper("empty-cfg-plugin")
         every { pluginConfigRepository.findAllByPluginId("empty-cfg-plugin") } returns emptyList()
 
-        assertTrue(service.getConfig(wrapper).isEmpty())
+        assertTrue(service.getConfig("empty-cfg-plugin").isEmpty())
     }
 
     // -----------------------------------------------------------------------
@@ -414,7 +422,7 @@ class PluginServiceTest {
     fun `updateConfig should persist entries, restart plugin, validate and emit update`() {
         val pluginId = "upd-plugin"
         val config = mapOf("key1" to "val1")
-        val validationResult = PluginConfigValidationResult(PluginConfigValidationResultType.VALID)
+        val validationResult = PluginConfigValidationResult.INVALID(mapOf("key1" to "Invalid val1"))
 
         every { pluginConfigRepository.saveAll(any<List<PluginConfigEntry>>()) } returns emptyList()
         every { pluginManager.restart(pluginId) } just Runs
@@ -427,7 +435,7 @@ class PluginServiceTest {
 
         verify(exactly = 1) { pluginConfigRepository.saveAll(any<List<PluginConfigEntry>>()) }
         verify(exactly = 1) { pluginManager.restart(pluginId) }
-        verify(exactly = 1) { PluginService.emit(match { it.id == pluginId && it.config == config }) }
+        verify(exactly = 1) { PluginService.emit(PluginUpdateDto(pluginId, configValidation = validationResult.copy(errors = null))) }
 
         unmockkObject(PluginService.Companion)
     }
