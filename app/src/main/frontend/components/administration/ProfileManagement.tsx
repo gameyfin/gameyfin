@@ -184,7 +184,7 @@ function ProfileForm({auth}: { auth: ReturnType<typeof useAuth> }) {
                             <Avatar className="size-40 m-4 flex flex-row"/>
                         </div>
                         <div className="flex flex-row gap-2 justify-center">
-                            <UploadButton label="Upload avatar" accept="image/*"
+                            <UploadButton label="Upload avatar" accept="image/png,image/jpeg,image/webp,image/gif"
                                           onFilesSelected={uploadSelectedAvatar}
                                           isPending={uploadingAvatar} isDisabled={auth.state.user?.managedBySso}/>
                             <Tooltip delay={0}>

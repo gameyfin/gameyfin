@@ -172,6 +172,7 @@ class DownloadControllerV1Test {
             assertEquals(MediaType.IMAGE_PNG, response.headers.contentType)
             assertEquals(3, response.headers.contentLength)
             assertEquals("X-API-Key", response.headers.getFirst(HttpHeaders.VARY))
+            assertEquals("default-src 'none'; sandbox", response.headers.getFirst("Content-Security-Policy"))
             assertEquals("nosniff", response.headers.getFirst("X-Content-Type-Options"))
             assertEquals(file, (response.body as FileSystemResource).file.toPath())
 
@@ -186,27 +187,19 @@ class DownloadControllerV1Test {
     }
 
     @Test
-    fun `gallery images without metadata are served without optional headers`() {
-        val file = Files.createTempFile("api-image", ".bin")
-        try {
-            val screenshot = Image(id = 6, type = ImageType.SCREENSHOT)
-            val game = testGame().apply { images = mutableListOf(screenshot) }
-            every { catalog.gameEntity("10") } returns game
-            every { images.getFilePath(screenshot) } returns file
-
-            val response = controller.image("10", "6", ServletWebRequest(MockHttpServletRequest()))
-
-            assertEquals(200, response.statusCode.value())
-            assertNull(response.headers.eTag)
-            assertNull(response.headers.contentType)
-        } finally {
-            Files.deleteIfExists(file)
+    fun `gallery images with missing or unsafe MIME types are rejected`() {
+        for (mime in listOf(null, "text/html", "image/svg+xml")) {
+            val screenshot = Image(id = 6, type = ImageType.SCREENSHOT, mimeType = mime)
+            every { catalog.gameEntity("10") } returns testGame().apply { images = mutableListOf(screenshot) }
+            assertFailsWith<NoSuchElementException> {
+                controller.image("10", "6", ServletWebRequest(MockHttpServletRequest()))
+            }
         }
     }
 
     @Test
     fun `images must belong to the game and have content`() {
-        val header = Image(id = 7, type = ImageType.HEADER)
+        val header = Image(id = 7, type = ImageType.HEADER, mimeType = "image/png")
         every { catalog.gameEntity("10") } returns testGame().apply { headerImage = header }
         every { images.getFilePath(header) } returns null
 

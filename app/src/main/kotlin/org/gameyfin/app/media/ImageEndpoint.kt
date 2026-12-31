@@ -4,6 +4,7 @@ import com.vaadin.flow.server.auth.AnonymousAllowed
 import jakarta.annotation.security.PermitAll
 import jakarta.annotation.security.RolesAllowed
 import jakarta.servlet.http.HttpServletRequest
+import org.gameyfin.app.core.MediaValidation
 import org.gameyfin.app.core.Role
 import org.gameyfin.app.core.Utils
 import org.gameyfin.app.core.annotations.DynamicPublicAccess
@@ -17,6 +18,7 @@ import org.springframework.core.io.Resource
 import org.springframework.http.*
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.multipart.MultipartFile
+import org.springframework.web.server.ResponseStatusException
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
@@ -90,9 +92,15 @@ class ImageEndpoint(
     fun uploadAvatar(@RequestParam("file") file: MultipartFile) {
         val auth = getCurrentAuth() ?: error("No authentication found")
 
+        val mimeType = try {
+            MediaValidation.upload(file, maxDimension = 4096)
+        } catch (e: IllegalArgumentException) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message, e)
+        }
+
         // A new image identity triggers the user update and changes the browser cache key.
         // The existing user-update listener removes the previous image after commit.
-        val image = imageService.createFromInputStream(ImageType.AVATAR, file.inputStream, file.contentType!!)
+        val image = imageService.createFromInputStream(ImageType.AVATAR, file.inputStream, mimeType)
 
         userService.updateAvatar(auth.name, image)
     }
@@ -113,6 +121,8 @@ class ImageEndpoint(
     private fun getImageContent(id: Long, request: HttpServletRequest): ResponseEntity<Resource> {
         val image = imageService.getImage(id) ?: return ResponseEntity.notFound().build()
 
+        val type = image.rasterType() ?: return ResponseEntity.notFound().build()
+
         // Use contentId as ETag — it changes whenever the file content changes
         val etag = image.contentId?.let { "\"$it\"" }
 
@@ -121,6 +131,7 @@ class ImageEndpoint(
             val ifNoneMatch = request.getHeader(HttpHeaders.IF_NONE_MATCH)
             if (ifNoneMatch != null && (ifNoneMatch == etag || ifNoneMatch == "W/$etag")) {
                 return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                    .headers { it.secureImage() }
                     .eTag(etag)
                     .cacheControl(CacheControl.maxAge(7, TimeUnit.DAYS))
                     .build()
@@ -134,7 +145,8 @@ class ImageEndpoint(
 
         val headers = HttpHeaders()
         image.contentLength?.let { headers.contentLength = it }
-        image.mimeType?.let { headers.contentType = MediaType.parseMediaType(it) }
+        headers.contentType = type
+        headers.secureImage()
         headers.cacheControl = CacheControl.maxAge(7, TimeUnit.DAYS).headerValue
         etag?.let { headers.eTag = it }
 
